@@ -176,7 +176,7 @@ func (h *Handler) startChatGemini(ctx context.Context, prompt string) (*frontend
 	}
 
 	// Until genai Go SDK supports token creation, issue request manually.
-	model := "gemini-3.8-live"
+	model := "gemini-4-live"
 	cfg := tokenConfig{
 		Uses: 1,
 		BidiGenerateContentSetup: &bidiGenerateContentSetup{
