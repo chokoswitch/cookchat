@@ -108,6 +108,7 @@ linters:
     wrapcheck:
       extra-ignore-sigs:
         - (*golang.org/x/sync/errgroup.Group).Wait()
+        - github.com/cenkalti/backoff/v7.Permanent
         - github.com/cenkalti/backoff/v7.Retry
   exclusions:
     presets:
