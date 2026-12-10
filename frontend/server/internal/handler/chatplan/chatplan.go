@@ -69,6 +69,18 @@ type chatPlanGeneration struct {
 	urls []string
 }
 
+func streamGenerationError(err error, receivedText bool) error {
+	err = fmt.Errorf("chatplan: streaming GenerateContent for plan: %w", err)
+	var apiErr genai.APIError
+	if receivedText || (errors.As(err, &apiErr) && apiErr.Code >= 400 && apiErr.Code < 500 &&
+		apiErr.Code != http.StatusRequestTimeout && apiErr.Code != http.StatusTooManyRequests) {
+		// Retrying an invalid request cannot succeed. Retrying after publishing text
+		// would replace the answer the user is already reading.
+		return backoff.Permanent(err)
+	}
+	return err
+}
+
 func visibleStreamingContent(text string) string {
 	normalized := strings.TrimLeft(text, " \t\r\n")
 	if strings.HasPrefix(generatedMealPlanPrefix, normalized) || strings.HasPrefix(normalized, generatedMealPlanPrefix) {
@@ -232,7 +244,7 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 		stream := h.genAI.Models.GenerateContentStream(ctx, "gemini-4-hydrogen", content, &genai.GenerateContentConfig{
 			SystemInstruction: genai.NewContentFromText(llm.ChatPlanPrompt(strings.Join(recentRecipes, ", "), user.PlanPrompt), genai.RoleModel),
 			ThinkingConfig: &genai.ThinkingConfig{
-				ThinkingLevel: genai.ThinkingLevelMinimal,
+				ThinkingLevel: genai.ThinkingLevelLow,
 			},
 			Tools: []*genai.Tool{
 				{
@@ -242,11 +254,7 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 		})
 		for res, streamErr := range stream {
 			if streamErr != nil {
-				err := fmt.Errorf("chatplan: streaming GenerateContent for plan: %w", streamErr)
-				if receivedText {
-					return nil, backoff.Permanent(err)
-				}
-				return nil, err
+				return nil, streamGenerationError(streamErr, receivedText)
 			}
 			chunkText := res.Text()
 			if chunkText != "" {

@@ -266,6 +266,10 @@ export function ChatPlan({ start }: { start?: string }) {
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   const doChatPlan = useMutation(chatPlan, {
+    onError: () =>
+      queryClient.invalidateQueries({
+        queryKey: getChatMessagesQuery.queryKey,
+      }),
     onMutate: (req) => {
       queryClient.setQueryData<GetChatMessagesResponse>(
         getChatMessagesQuery.queryKey,
