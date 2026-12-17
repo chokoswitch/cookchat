@@ -6,6 +6,7 @@ package recipegen
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sync"
 
@@ -190,19 +191,9 @@ func (p *PostProcessor) generateRecipeImage(ctx context.Context, rID string, con
 	if err != nil {
 		return "", fmt.Errorf("recipegen: generating recipe image for recipe %s: %w", rID, err)
 	}
-	if len(res.Candidates) != 1 || len(res.Candidates[0].Content.Parts) == 0 {
-		return "", fmt.Errorf("recipegen: unexpected response from genai for recipe image generation request: %v", res)
-	}
-	var blob *genai.Blob
-	for _, part := range res.Candidates[0].Content.Parts {
-		b := part.InlineData
-		if b.MIMEType == "image/jpeg" || b.MIMEType == "image/png" {
-			blob = b
-			break
-		}
-	}
-	if blob == nil {
-		return "", nil
+	blob, err := generatedImage(res)
+	if err != nil {
+		return "", fmt.Errorf("recipegen: generating recipe image for recipe %s: %w", rID, err)
 	}
 
 	path := fmt.Sprintf("recipes/%s/%s", rID, "main-image.jpg")
@@ -220,19 +211,9 @@ func (p *PostProcessor) generateStepImage(ctx context.Context, rID string, step 
 	if err != nil {
 		return "", fmt.Errorf("recipegen: generating recipe step image for recipe %s: %w", rID, err)
 	}
-	if len(res.Candidates) != 1 || len(res.Candidates[0].Content.Parts) == 0 {
-		return "", fmt.Errorf("recipegen: unexpected response from genai for recipe step image generation request: %v", res)
-	}
-	var blob *genai.Blob
-	for _, part := range res.Candidates[0].Content.Parts {
-		b := part.InlineData
-		if b.MIMEType == "image/jpeg" || b.MIMEType == "image/png" {
-			blob = b
-			break
-		}
-	}
-	if blob == nil {
-		return "", nil
+	blob, err := generatedImage(res)
+	if err != nil {
+		return "", fmt.Errorf("recipegen: generating recipe step image for recipe %s: %w", rID, err)
 	}
 
 	path := fmt.Sprintf("recipes/%s/%s", rID, fmt.Sprintf("step-%02d.jpg", step))
@@ -241,4 +222,21 @@ func (p *PostProcessor) generateStepImage(ctx context.Context, rID string, step 
 		return "", fmt.Errorf("recipegen: writing recipe step image for recipe %s: %w", rID, err)
 	}
 	return url, nil
+}
+
+func generatedImage(res *genai.GenerateContentResponse) (*genai.Blob, error) {
+	if res == nil || len(res.Candidates) != 1 || res.Candidates[0] == nil || res.Candidates[0].Content == nil {
+		return nil, errors.New("expected one image generation candidate with content")
+	}
+	candidate := res.Candidates[0]
+	for _, part := range candidate.Content.Parts {
+		if part == nil || part.InlineData == nil || part.Thought {
+			continue
+		}
+		blob := part.InlineData
+		if (blob.MIMEType == "image/jpeg" || blob.MIMEType == "image/png") && len(blob.Data) > 0 {
+			return blob, nil
+		}
+	}
+	return nil, fmt.Errorf("image generation returned no supported image data (finish reason: %s)", candidate.FinishReason)
 }
