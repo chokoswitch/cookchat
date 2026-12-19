@@ -90,7 +90,8 @@ func setupServer(ctx context.Context, conf *config.Config, s *server.Server) err
 	}
 
 	io := file.NewIO(storage, publicBucket)
-	processor := recipegen.NewPostProcessor(genAI, firestore, image.NewWriter(io))
+	// All concurrent FillPlan requests share the app container's 512 MiB.
+	processor := recipegen.NewPostProcessor(genAI, firestore, image.NewWriter(io), recipegen.WithImageConcurrency(8))
 
 	mux.Use(func(h http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

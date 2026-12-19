@@ -12,6 +12,7 @@ import (
 
 	"cloud.google.com/go/firestore"
 	"golang.org/x/sync/errgroup"
+	"golang.org/x/sync/semaphore"
 	"google.golang.org/genai"
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
@@ -19,20 +20,43 @@ import (
 	"github.com/curioswitch/cookchat/common/prompts"
 )
 
-const verContent = 1
-
 type PostProcessor struct {
-	genAI  *genai.Client
-	store  *firestore.Client
-	images *image.Writer
+	genAI      *genai.Client
+	store      *firestore.Client
+	images     *image.Writer
+	imageSlots *semaphore.Weighted
 }
 
-func NewPostProcessor(genAI *genai.Client, store *firestore.Client, images *image.Writer) *PostProcessor {
-	return &PostProcessor{
+type config struct {
+	imageConcurrency int64
+}
+
+// Option configures a PostProcessor.
+type Option func(*config)
+
+// WithImageConcurrency limits concurrent image generation and uploads across
+// all recipes sharing the processor. The default of zero leaves them unlimited.
+func WithImageConcurrency(limit int64) Option {
+	return func(cfg *config) {
+		cfg.imageConcurrency = limit
+	}
+}
+
+func NewPostProcessor(genAI *genai.Client, store *firestore.Client, images *image.Writer, opts ...Option) *PostProcessor {
+	var cfg config
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+
+	p := &PostProcessor{
 		genAI:  genAI,
 		store:  store,
 		images: images,
 	}
+	if cfg.imageConcurrency != 0 {
+		p.imageSlots = semaphore.NewWeighted(cfg.imageConcurrency)
+	}
+	return p
 }
 
 func (p *PostProcessor) PostProcessRecipe(ctx context.Context, recipe *cookchatdb.Recipe) error {
@@ -106,7 +130,8 @@ func (p *PostProcessor) PostProcessRecipe(ctx context.Context, recipe *cookchatd
 	}
 	if recipe.ImageURL == "" {
 		grp.Go(func() error {
-			url, err := p.generateRecipeImage(ctx, recipe.ID, contentJSON)
+			path := fmt.Sprintf("recipes/%s/main-image.jpg", recipe.ID)
+			url, err := p.generateImage(ctx, path, contentJSON, prompts.RecipeImage())
 			if err != nil {
 				return err
 			}
@@ -119,7 +144,8 @@ func (p *PostProcessor) PostProcessRecipe(ctx context.Context, recipe *cookchatd
 		recipe.StepImageURLs = make([]string, len(recipe.Content.Steps))
 		for i := range recipe.Content.Steps {
 			grp.Go(func() error {
-				url, err := p.generateStepImage(ctx, recipe.ID, i, contentJSON)
+				path := fmt.Sprintf("recipes/%s/step-%02d.jpg", recipe.ID, i)
+				url, err := p.generateImage(ctx, path, contentJSON, prompts.RecipeStepImages(i))
 				if err != nil {
 					return err
 				}
@@ -184,42 +210,29 @@ func (p *PostProcessor) rewriteRecipe(ctx context.Context, rID string, contentJS
 	return &content, nil
 }
 
-func (p *PostProcessor) generateRecipeImage(ctx context.Context, rID string, contentJSON string) (string, error) {
+func (p *PostProcessor) generateImage(ctx context.Context, path, contentJSON, prompt string) (string, error) {
+	// Acquire before Gemini returns any image bytes and hold through conversion and upload.
+	if p.imageSlots != nil {
+		if err := p.imageSlots.Acquire(ctx, 1); err != nil {
+			return "", fmt.Errorf("recipegen: waiting to generate %s: %w", path, err)
+		}
+		defer p.imageSlots.Release(1)
+	}
+
 	res, err := p.genAI.Models.GenerateContent(ctx, "gemini-nano-banana-2.1", genai.Text(contentJSON), &genai.GenerateContentConfig{
-		SystemInstruction: genai.NewContentFromText(prompts.RecipeImage(), genai.RoleModel),
+		SystemInstruction: genai.NewContentFromText(prompt, genai.RoleModel),
 	})
 	if err != nil {
-		return "", fmt.Errorf("recipegen: generating recipe image for recipe %s: %w", rID, err)
+		return "", fmt.Errorf("recipegen: generating %s: %w", path, err)
 	}
 	blob, err := generatedImage(res)
 	if err != nil {
-		return "", fmt.Errorf("recipegen: generating recipe image for recipe %s: %w", rID, err)
+		return "", fmt.Errorf("recipegen: generating %s: %w", path, err)
 	}
 
-	path := fmt.Sprintf("recipes/%s/%s", rID, "main-image.jpg")
 	url, err := p.images.WriteGenAIImage(ctx, path, blob)
 	if err != nil {
-		return "", fmt.Errorf("recipegen: writing recipe image for recipe %s: %w", rID, err)
-	}
-	return url, nil
-}
-
-func (p *PostProcessor) generateStepImage(ctx context.Context, rID string, step int, contentJSON string) (string, error) {
-	res, err := p.genAI.Models.GenerateContent(ctx, "gemini-nano-banana-2.1", genai.Text(contentJSON), &genai.GenerateContentConfig{
-		SystemInstruction: genai.NewContentFromText(prompts.RecipeStepImages(step), genai.RoleModel),
-	})
-	if err != nil {
-		return "", fmt.Errorf("recipegen: generating recipe step image for recipe %s: %w", rID, err)
-	}
-	blob, err := generatedImage(res)
-	if err != nil {
-		return "", fmt.Errorf("recipegen: generating recipe step image for recipe %s: %w", rID, err)
-	}
-
-	path := fmt.Sprintf("recipes/%s/%s", rID, fmt.Sprintf("step-%02d.jpg", step))
-	url, err := p.images.WriteGenAIImage(ctx, path, blob)
-	if err != nil {
-		return "", fmt.Errorf("recipegen: writing recipe step image for recipe %s: %w", rID, err)
+		return "", fmt.Errorf("recipegen: writing %s: %w", path, err)
 	}
 	return url, nil
 }
