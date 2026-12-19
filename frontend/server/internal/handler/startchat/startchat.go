@@ -4,13 +4,10 @@
 package startchat
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 
 	"cloud.google.com/go/firestore"
 	"connectrpc.com/connect/v2"
@@ -151,118 +148,6 @@ func (h *Handler) StartChat(ctx context.Context, req *frontendapi.StartChatReque
 	}
 
 	return res, nil
-}
-
-func (h *Handler) startChatGemini(ctx context.Context, prompt string) (*frontendapi.StartChatResponse, error) {
-	languageCode := "ja-JP"
-	if i18n.UserLanguage(ctx) == "en" {
-		languageCode = "en-US"
-	}
-
-	navigateToStep := &genai.FunctionDeclaration{
-		Name:        "navigate_to_step",
-		Description: "Navigate the UI to a specific step in the recipe.",
-		Behavior:    genai.BehaviorBlocking,
-		Parameters: &genai.Schema{
-			Type: "object",
-			Properties: map[string]*genai.Schema{
-				"step": {
-					Type:        "integer",
-					Description: "The index of the step to navigate to, starting from 1.",
-				},
-			},
-			Required: []string{"step"},
-		},
-	}
-
-	// Until genai Go SDK supports token creation, issue request manually.
-	model := "gemini-4-live"
-	cfg := tokenConfig{
-		Uses: 1,
-		BidiGenerateContentSetup: &bidiGenerateContentSetup{
-			Model: "models/" + model,
-			SystemInstruction: &genai.Content{
-				Role: "model",
-				Parts: []*genai.Part{
-					{
-						Text: prompt,
-					},
-				},
-			},
-			Tools: []*genai.Tool{
-				{
-					FunctionDeclarations: []*genai.FunctionDeclaration{
-						navigateToStep,
-						{
-							Name:        "navigate_to_ingredients",
-							Description: "Navigate the UI to the ingredients list.",
-							Behavior:    genai.BehaviorBlocking,
-						},
-					},
-				},
-			},
-			GenerationConfig: genai.LiveConnectConfig{
-				ResponseModalities: []genai.Modality{genai.ModalityAudio},
-				SpeechConfig: &genai.SpeechConfig{
-					LanguageCode: languageCode,
-					VoiceConfig: &genai.VoiceConfig{
-						PrebuiltVoiceConfig: &genai.PrebuiltVoiceConfig{
-							VoiceName: "Leda",
-						},
-					},
-				},
-			},
-		},
-	}
-	cfgJSON, err := json.Marshal(cfg)
-	if err != nil {
-		return nil, fmt.Errorf("chat: marshalling token config: %w", err)
-	}
-
-	tokReq, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://generativelanguage.googleapis.com/v1alpha/auth_tokens", bytes.NewReader(cfgJSON))
-	if err != nil {
-		return nil, fmt.Errorf("chat: creating token request: %w", err)
-	}
-	tokReq.Header.Set("Content-Type", "application/json")
-	tokReq.Header.Set("X-Goog-Api-Key", h.genAI.ClientConfig().APIKey)
-	tokRes, err := http.DefaultClient.Do(tokReq)
-	if err != nil {
-		return nil, fmt.Errorf("chat: sending token request: %w", err)
-	}
-	defer func() {
-		_ = tokRes.Body.Close()
-	}()
-	if tokRes.StatusCode != http.StatusOK {
-		body, err := io.ReadAll(tokRes.Body)
-		if err != nil {
-			return nil, fmt.Errorf("chat: reading token response body: %w", err)
-		}
-		return nil, fmt.Errorf("chat: token request failed with status %d: %s", tokRes.StatusCode, body) //nolint:err113
-	}
-	var tokenResp tokenResponse
-	if err := json.NewDecoder(tokRes.Body).Decode(&tokenResp); err != nil {
-		return nil, fmt.Errorf("chat: decoding token response: %w", err)
-	}
-	return &frontendapi.StartChatResponse{
-		ChatApiKey: tokenResp.Name,
-		ChatModel:  model,
-	}, nil
-}
-
-type bidiGenerateContentSetup struct {
-	Model             string                  `json:"model"`
-	SystemInstruction *genai.Content          `json:"systemInstruction,omitempty"`
-	Tools             []*genai.Tool           `json:"tools,omitempty"`
-	GenerationConfig  genai.LiveConnectConfig `json:"generationConfig"`
-}
-
-type tokenConfig struct {
-	Uses                     int                       `json:"uses"`
-	BidiGenerateContentSetup *bidiGenerateContentSetup `json:"bidiGenerateContentSetup,omitempty"`
-}
-
-type tokenResponse struct {
-	Name string `json:"name"`
 }
 
 func (h *Handler) startChatOpenAI(ctx context.Context, req *frontendapi.StartChatRequest, prompt string) (*frontendapi.StartChatResponse, error) {
