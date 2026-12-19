@@ -135,11 +135,7 @@ class FrontendQueries {
     );
   }
 
-  startChat(req: MessageInitShape<typeof StartChatRequestSchema>) {
-    return createQueryOptions(startChat, req, { transport: this.transport });
-  }
-
-  // Session creation is a mutation: never cache or automatically retry an SDP offer.
+  // Each call creates a new session. Never cache or automatically retry it.
   async startChatSession(
     req: MessageInitShape<typeof StartChatRequestSchema>,
     signal: AbortSignal,

@@ -12,9 +12,9 @@ export type NavigationCallbacks = {
 export function invokeNavigationTool(
   callbacks: NavigationCallbacks,
   name: string,
-  input: string,
+  input: string | Record<string, unknown>,
 ): string {
-  const args = JSON.parse(input);
+  const args = typeof input === "string" ? JSON.parse(input) : input;
   switch (name) {
     case "navigate_to_step":
       if (!Number.isSafeInteger(args?.step) || args.step < 1) {
