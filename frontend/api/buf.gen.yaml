@@ -11,7 +11,7 @@ plugins:
       - go
       - run
       # renovate: connectrpc.com/connect
-      - connectrpc.com/connect/v2/cmd/protoc-gen-connect-go@v2.0.2
+      - connectrpc.com/connect/v2/cmd/protoc-gen-connect-go@v2.2.0
     out: .
     opt: module=github.com/curioswitch/cookchat/frontend/api
   - local:
