@@ -76,6 +76,10 @@ enum RecipeSource {
   RECIPE_SOURCE_DELISH_KITCHEN = 3;
   // Recipe from Japan Heart Foundation.
   RECIPE_SOURCE_JHF = 4;
+  // Recipe from Minna no Kyou no Ryouri.
+  RECIPE_SOURCE_KYOUNO_RYOURI = 5;
+  // Recipe from Sirogohan.com.
+  RECIPE_SOURCE_SIROGOHAN = 6;
 }
 
 // The status of a recipe.

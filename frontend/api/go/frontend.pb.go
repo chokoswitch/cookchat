@@ -150,6 +150,10 @@ const (
 	RecipeSource_RECIPE_SOURCE_DELISH_KITCHEN RecipeSource = 3
 	// Recipe from Japan Heart Foundation.
 	RecipeSource_RECIPE_SOURCE_JHF RecipeSource = 4
+	// Recipe from Minna no Kyou no Ryouri.
+	RecipeSource_RECIPE_SOURCE_KYOUNO_RYOURI RecipeSource = 5
+	// Recipe from Sirogohan.com.
+	RecipeSource_RECIPE_SOURCE_SIROGOHAN RecipeSource = 6
 )
 
 // Enum value maps for RecipeSource.
@@ -160,6 +164,8 @@ var (
 		2: "RECIPE_SOURCE_ORANGE_PAGE",
 		3: "RECIPE_SOURCE_DELISH_KITCHEN",
 		4: "RECIPE_SOURCE_JHF",
+		5: "RECIPE_SOURCE_KYOUNO_RYOURI",
+		6: "RECIPE_SOURCE_SIROGOHAN",
 	}
 	RecipeSource_value = map[string]int32{
 		"RECIPE_SOURCE_UNSPECIFIED":    0,
@@ -167,6 +173,8 @@ var (
 		"RECIPE_SOURCE_ORANGE_PAGE":    2,
 		"RECIPE_SOURCE_DELISH_KITCHEN": 3,
 		"RECIPE_SOURCE_JHF":            4,
+		"RECIPE_SOURCE_KYOUNO_RYOURI":  5,
+		"RECIPE_SOURCE_SIROGOHAN":      6,
 	}
 )
 
@@ -3429,13 +3437,15 @@ const file_frontendapi_frontend_proto_rawDesc = "" +
 	"\x14RECIPE_GENRE_WESTERN\x10\x03\x12\x17\n" +
 	"\x13RECIPE_GENRE_KOREAN\x10\x04\x12\x18\n" +
 	"\x14RECIPE_GENRE_ITALIAN\x10\x05\x12\x17\n" +
-	"\x13RECIPE_GENRE_ETHNIC\x10\x06*\xa0\x01\n" +
+	"\x13RECIPE_GENRE_ETHNIC\x10\x06*\xde\x01\n" +
 	"\fRecipeSource\x12\x1d\n" +
 	"\x19RECIPE_SOURCE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15RECIPE_SOURCE_COOKPAD\x10\x01\x12\x1d\n" +
 	"\x19RECIPE_SOURCE_ORANGE_PAGE\x10\x02\x12 \n" +
 	"\x1cRECIPE_SOURCE_DELISH_KITCHEN\x10\x03\x12\x15\n" +
-	"\x11RECIPE_SOURCE_JHF\x10\x04*e\n" +
+	"\x11RECIPE_SOURCE_JHF\x10\x04\x12\x1f\n" +
+	"\x1bRECIPE_SOURCE_KYOUNO_RYOURI\x10\x05\x12\x1b\n" +
+	"\x17RECIPE_SOURCE_SIROGOHAN\x10\x06*e\n" +
 	"\fRecipeStatus\x12\x1d\n" +
 	"\x19RECIPE_STATUS_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18RECIPE_STATUS_PROCESSING\x10\x01\x12\x18\n" +

@@ -18,6 +18,10 @@ const (
 	RecipeSourceOrangePage RecipeSource = "orangepage"
 	// RecipeSourceDelishKitchen is the source for recipes from DelishKitchen.
 	RecipeSourceDelishKitchen RecipeSource = "delishkitchen"
+	// RecipeSourceKyounoRyouri is the source for recipes from Minna no Kyou no Ryouri.
+	RecipeSourceKyounoRyouri RecipeSource = "kyounoryouri"
+	// RecipeSourceSirogohan is the source for recipes from Sirogohan.com.
+	RecipeSourceSirogohan RecipeSource = "sirogohan"
 	// RecipeSourceJHF is the source for recipes from the Japan Heart Foundation.
 	RecipeSourceJHF RecipeSource = "jhf"
 	// RecipeSourceUser is the source for user-submitted recipes.

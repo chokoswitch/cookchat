@@ -51,7 +51,7 @@ func (h *Handler) GeneratePlan(ctx context.Context, req *frontendapi.GeneratePla
 		WhereEntity(firestore.PropertyFilter{
 			Path:     "source",
 			Operator: "not-in",
-			Value:    []string{string(cookchatdb.RecipeSourceAI)},
+			Value:    []string{string(cookchatdb.RecipeSourceAI), string(cookchatdb.RecipeSourceCookpad)},
 		}).Documents(ctx)
 
 	var content []*genai.Content

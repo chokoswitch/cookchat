@@ -443,6 +443,41 @@ func downloadFirebaseImage(ctx context.Context, imageURL, filesBucket, userID st
 	return data, mimeType, nil
 }
 
+// kyounoRyouriRecipeID returns the numeric recipe ID from a Minna no Kyou no Ryouri
+// recipe URL, which looks like https://www.kyounoryouri.jp/recipe/12345_title.html.
+// It returns an empty string if the URL is not such a recipe URL.
+func kyounoRyouriRecipeID(url string) string {
+	rest, ok := strings.CutPrefix(url, "https://www.kyounoryouri.jp/recipe/")
+	if !ok {
+		return ""
+	}
+	end := strings.IndexFunc(rest, func(r rune) bool { return r < '0' || r > '9' })
+	if end == -1 {
+		return rest
+	}
+	return rest[:end]
+}
+
+// sirogohanRecipeID returns the recipe slug from a Sirogohan.com recipe URL, which
+// looks like https://www.sirogohan.com/recipe/butabaradaikon/. It returns an empty
+// string if the URL is not such a recipe URL, including for the recipe index pages.
+func sirogohanRecipeID(url string) string {
+	rest, ok := strings.CutPrefix(url, "https://www.sirogohan.com/recipe/")
+	if !ok {
+		return ""
+	}
+	slug, _, _ := strings.Cut(rest, "/")
+	if slug == "" || slug == "index" {
+		return ""
+	}
+	if strings.ContainsFunc(slug, func(r rune) bool {
+		return (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' && r != '_'
+	}) {
+		return ""
+	}
+	return slug
+}
+
 func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.RecipeContent, start time.Time, index int) (cookchatdb.Plan, error) {
 	language := i18n.UserLanguage(ctx)
 	var grp errgroup.Group
@@ -471,6 +506,14 @@ func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.Reci
 					recipe.Source = cookchatdb.RecipeSourceOrangePage
 					recipe.SourceID = url[len("https://www.orangepage.net/news-daily/"):]
 					docID = "orangepage-" + recipe.SourceID
+				case kyounoRyouriRecipeID(url) != "":
+					recipe.Source = cookchatdb.RecipeSourceKyounoRyouri
+					recipe.SourceID = kyounoRyouriRecipeID(url)
+					docID = "kyounoryouri-" + recipe.SourceID
+				case sirogohanRecipeID(url) != "":
+					recipe.Source = cookchatdb.RecipeSourceSirogohan
+					recipe.SourceID = sirogohanRecipeID(url)
+					docID = "sirogohan-" + recipe.SourceID
 				case strings.HasPrefix(url, "https://cookpad.com/recipe/"):
 					recipe.Source = cookchatdb.RecipeSourceCookpad
 					recipe.SourceID = url[len("https://cookpad.com/recipe/"):]
