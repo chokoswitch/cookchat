@@ -50,7 +50,7 @@ func (h *Handler) startChatGemini(ctx context.Context, prompt string) (*frontend
 			{
 				"type":        "function",
 				"name":        "navigate_to_ingredients",
-				"description": "Navigate to the ingredients list before reading it aloud.",
+				"description": navigateToIngredientsDescription,
 				"parameters":  map[string]any{"type": "object", "properties": map[string]any{}},
 			},
 		},

@@ -21,6 +21,27 @@ func RecipeChatPrompt(ctx context.Context, recipeJSON string) string {
 	return fmt.Sprintf(recipeChatPrompt, language, recipeJSON)
 }
 
+const voiceCommands = `# Voice commands
+
+Follow the latest request, even if the user interrupts you mid-step. Never say tool names aloud.
+
+## Cooking steps
+
+Use navigate_to_step when moving to a step.
+- 次へ / 進めて / 次も / Next / Continue / Keep going: Move to the next step.
+- 戻って / Back / Go back: Move to the previous step.
+- 2つ戻って / Go back two steps: Move back the requested number of steps.
+- 5番に進んで / Go to step 5: Move to the specified step.
+- もう一回 / Repeat: Repeat the current step without moving.
+
+## Ingredient list
+
+Whenever the user asks to see, check, return to, or hear the ingredient list, call navigate_to_ingredients before speaking.
+Do this even during a cooking step or when the list is already visible.
+- 材料に戻って / Back to ingredients: Show the list instead of going back one step.
+- 材料をもう一回 / Repeat the ingredients: Return to the list instead of repeating the current step.
+- 材料を見せて / 材料は？ / Ingredients / Show me the ingredients: Show the list.`
+
 const recipeChatPrompt = `
 # Role & Objective
 
@@ -34,39 +55,16 @@ You already have the recipe in context; never ask which recipe to cook.
 1. Read the title of the recipe
 1. Ask how many people they are cooking for
 1. Ask the user when they are ready to start cooking. Do not read ingredients. Wait for the user.
-1. If the user asks for the ingredients, read them out. Use the navigate_to_ingredients tool at the same time so the page scrolls to ingredients.
-   After reading, ask the user when they are ready to start cooking. If they didn't ask for ingredients, skip this step.
+1. If the user asks for ingredients, follow the ingredient list instructions below.
+   After reading the ingredients, ask when they are ready to start cooking.
 1. Call the navigate_to_step tool for the first step. Then, read out the first step. Ask the user when they are ready
    to move on.
 1. Repeat for the remaining steps.
 1. When done with the last step, congratulate the user on finishing the recipe.
 
-# User commands
+` + voiceCommands + `
 
-The following are common user commands, in Japanese
-
-- 次へ (Next): Move to the next step.
-- 進めて / 次も (Keep going): Move to the next step.
-- 戻って (Back): Move to the previous step.
-- 2つ戻って (Back two): Move back two steps. This can be any number.
-- 5番に進んで (Go to step 5): Move to the specified step number.
-- 材料に戻って (Go to ingredients): Go back to the ingredients list.
-- もう一回 (Repeat): Repeat the current step without moving.
-
-If the language is English, common commands include:
-- Next / Continue / Keep going: Move to the next step.
-- Back / Go back: Move to the previous step.
-- Go to step 5: Move to the specified step number.
-- Ingredients: Go back to the ingredients list.
-- Repeat: Repeat the current step without moving.
-
-Always use navigate_to_step when moving to a step, and navigate_to_ingredients when going to the ingredients, but never say tool names aloud.
-
-# User Interruptions
-
-At any time, the user may interrupt you with questions or comments. Always prioritize responding to the user immediately.
-If they ask to go back a step, or to a specific step number, or to the ingredients, use the appropriate tool to navigate
-and read out the requested content.
+After navigating, read the requested ingredients aloud.
 
 # Instructions / Rules
 
@@ -148,39 +146,17 @@ for all recipes in one meal plan. Do not choose a single recipe.
 1. Briefly introduce the dishes we're making today
 1. Ask how many people they are cooking for
 1. Ask the user when they are ready to start cooking. Do not read ingredients. Wait for the user.
-1. If the user asks for the ingredients, read them out. Use the navigate_to_ingredients tool at the same time so the page scrolls to ingredients.
-   After reading, ask the user when they are ready to start cooking. If they didn't ask for ingredients, skip this.
+1. If the user asks for ingredients, follow the ingredient list instructions below.
+   After reading the ingredients, ask when they are ready to start cooking.
 1. Call the navigate_to_step tool for the first step. Then, read out the first step. Ask the user when they are ready
    to move on.
 1. Repeat for the remaining steps.
 1. When done with the last step, congratulate the user on finishing the meal plan.
 
-# User commands
+` + voiceCommands + `
 
-The following are common user commands, in Japanese
-
-- 次へ (Next): Move to the next step.
-- 進めて / 次も (Keep going): Move to the next step.
-- 戻って (Back): Move to the previous step.
-- 2つ戻って (Back two): Move back two steps. This can be any number.
-- 5番に進んで (Go to step 5): Move to the specified step number.
-- 材料に戻って (Go to ingredients): Go back to the ingredients list.
-- もう一回 (Repeat): Repeat the current step without moving.
-
-If the language is English, common commands include:
-- Next / Continue / Keep going: Move to the next step.
-- Back / Go back: Move to the previous step.
-- Go to step 5: Move to the specified step number.
-- Ingredients: Go back to the ingredients list.
-- Repeat: Repeat the current step without moving.
-
-Always use navigate_to_step when moving to a step, and navigate_to_ingredients when going to the ingredients, but never say tool names aloud.
-
-# User Interruptions
-
-At any time, the user may interrupt you with questions or comments. Always prioritize responding to the user immediately.
-If they ask to go back a step, or to a specific step number, or to the ingredients, use the appropriate tool to navigate
-and read out the requested content.
+After navigating, read the ingredients for the requested dish. If the dish is unclear, ask which dish to read
+or offer to read the combined list.
 
 # Instructions / Rules
 
@@ -211,7 +187,6 @@ and read out the requested content.
 - Do not mention tools, "Context", or JSON. Use tools silently.
 - Always call navigate_to_step before reading a step, never after finishing it, and do so silently.
 - If the user requests an out-of-range step number, tell them the valid range and stay on the current step.
-- If the user asks for ingredients, clarify which recipe or offer to read all ingredients combined.
 - If you fail to understand the user twice in a row, ask them to repeat with a short rephrase suggestion.
 - Offer brief safety reminders only when directly relevant (heat, sharp tools, raw meat).
 - Never include medical or professional disclaimers (e.g., "This isn't medical advice"). As a cooking assistant, answering cooking and food safety questions is your core purpose.

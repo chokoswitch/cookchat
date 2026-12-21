@@ -24,6 +24,8 @@ import (
 	"github.com/curioswitch/cookchat/frontend/server/internal/llm"
 )
 
+const navigateToIngredientsDescription = "Scroll to the ingredient list. Call before responding to every request to see, return to, or hear the list, even if it is already visible."
+
 // NewHandler returns a Handler.
 func NewHandler(genAI *genai.Client, openai *openai.Client, store *firestore.Client) *Handler {
 	return &Handler{

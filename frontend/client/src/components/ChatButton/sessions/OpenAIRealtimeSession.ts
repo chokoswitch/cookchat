@@ -49,7 +49,7 @@ export class OpenAIRealtimeSession implements ChatSession {
         {
           name: "navigate_to_ingredients",
           description:
-            "Call this immediately before reading the ingredients aloud.",
+            "Scroll to the ingredient list. Call before responding to every request to see, return to, or hear the list, even if it is already visible.",
           type: "function",
           parameters: {
             type: "object",
