@@ -219,8 +219,10 @@ func (p *PostProcessor) generateImage(ctx context.Context, path, contentJSON, pr
 		defer p.imageSlots.Release(1)
 	}
 
-	res, err := p.genAI.Models.GenerateContent(ctx, "gemini-nano-banana-2.1", genai.Text(contentJSON), &genai.GenerateContentConfig{
-		SystemInstruction: genai.NewContentFromText(prompt, genai.RoleModel),
+	res, err := p.genAI.Models.GenerateContent(ctx, "gemini-nano-banana-3", genai.Text(contentJSON), &genai.GenerateContentConfig{
+		ResponseModalities: []string{"IMAGE"},
+		ThinkingConfig:     &genai.ThinkingConfig{ThinkingLevel: genai.ThinkingLevelMinimal},
+		SystemInstruction:  genai.NewContentFromText(prompt, genai.RoleModel),
 	})
 	if err != nil {
 		return "", fmt.Errorf("recipegen: generating %s: %w", path, err)
