@@ -3,7 +3,7 @@ module github.com/curioswitch/cookchat/crawler/server/build
 go 1.27.5
 
 require (
-	github.com/curioswitch/go-build v0.10.0
+	github.com/curioswitch/go-build v0.11.0
 	github.com/curioswitch/go-curiostack v0.0.0-20261028051842-0db18cf4135a
 	github.com/goyek/x v0.4.0
 )
@@ -23,5 +23,5 @@ require (
 	github.com/mitchellh/copystructure v1.2.0 // indirect
 	github.com/mitchellh/reflectwalk v1.0.2 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 )
