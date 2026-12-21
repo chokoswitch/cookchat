@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   ci:
-    uses: curioswitch/go-curiostack/.github/workflows/export-go-server-ci.yaml@52897f755daf6e0664134c776e5145362a49795a
+    uses: curioswitch/go-curiostack/.github/workflows/export-go-server-ci.yaml@c4f19466ac786c35334bfd692d97c0a7f2a02e12 # main
     with:
       project_dir: crawler/server
       service: crawler-server
