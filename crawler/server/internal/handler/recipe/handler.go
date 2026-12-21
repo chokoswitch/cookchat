@@ -282,7 +282,7 @@ func (h *Handler) postProcessRecipe(ctx context.Context, recipe *cookchatdb.Reci
 					content = recipe.Content.Steps[i-1].Description
 				}
 
-				res, err := h.genAI.Models.GenerateContent(ctx, "gemini-nano-banana-2.1", []*genai.Content{
+				res, err := h.genAI.Models.GenerateContent(ctx, "gemini-nano-banana-3", []*genai.Content{
 					{
 						Role: "user",
 						Parts: []*genai.Part{
@@ -293,6 +293,7 @@ func (h *Handler) postProcessRecipe(ctx context.Context, recipe *cookchatdb.Reci
 					},
 				}, &genai.GenerateContentConfig{
 					ResponseModalities: []string{"IMAGE"},
+					ThinkingConfig:     &genai.ThinkingConfig{ThinkingLevel: genai.ThinkingLevelMinimal},
 					SystemInstruction: &genai.Content{
 						Role: "model",
 						Parts: []*genai.Part{
