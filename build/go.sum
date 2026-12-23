@@ -1,5 +1,5 @@
-github.com/curioswitch/go-build v0.11.0 h1:9b3gdFbiuVBJ39k+v+Z8nGjK3QWbMnJ1b38P6RtAKrM=
-github.com/curioswitch/go-build v0.11.0/go.mod h1:ZQuRTBRXk5b812Xs3RU6mgln2uuQ0MzYYkCkMdmkNeU=
+github.com/curioswitch/go-build v0.12.0 h1:yEiQcbBzmAKzrV6vUn1S/RR3s53Owx2bQTf8VC2aH60=
+github.com/curioswitch/go-build v0.12.0/go.mod h1:ZQuRTBRXk5b812Xs3RU6mgln2uuQ0MzYYkCkMdmkNeU=
 github.com/fatih/color v1.19.0 h1:Zp3PiM21/9Ld6FzSKyL5c/BULoe/ONr9KlbYVOfG8+w=
 github.com/fatih/color v1.19.0/go.mod h1:zNk67I0ZUT1bEGsSGyCZYZNrHuTkJJB+r6Q9VuMi0LE=
 github.com/goyek/goyek/v3 v3.0.1 h1:HU2wbAwKujmCnywxRD4GpPcEDjRWspngW8x7MJG9V7E=
