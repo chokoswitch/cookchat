@@ -5,7 +5,9 @@ package recipegen
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -24,14 +26,22 @@ type imageTransport struct {
 }
 
 func (tr *imageTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if strings.Contains(req.URL.Path, "nano-banana") {
+	defer func() { _ = req.Body.Close() }()
+	var body struct {
+		Model string `json:"model"`
+	}
+	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+		return nil, fmt.Errorf("decoding image request: %w", err)
+	}
+	if body.Model == "gemini-nano-banana-3" {
 		tr.started.Add(1)
 		<-tr.resume
 	}
 	// Valid for translation and rewrite, but deliberately missing image data.
 	return &http.Response{
 		StatusCode: http.StatusOK,
-		Body:       io.NopCloser(strings.NewReader(`{"candidates":[{"content":{"parts":[{"text":"{}"}]}}]}`)),
+		Header:     http.Header{"Content-Type": {"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(`{"status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":"{}"}]}]}`)),
 	}, nil
 }
 
@@ -97,54 +107,4 @@ func TestImageConcurrencyAcrossRecipes(t *testing.T) {
 			t.Errorf("started %d image requests after errors released slots, want 4", got)
 		}
 	})
-}
-
-func TestGeneratedImage(t *testing.T) {
-	t.Parallel()
-
-	jpeg := &genai.Blob{MIMEType: "image/jpeg", Data: []byte("jpeg")}
-	png := &genai.Blob{MIMEType: "image/png", Data: []byte("png")}
-	response := func(parts ...*genai.Part) *genai.GenerateContentResponse {
-		return &genai.GenerateContentResponse{Candidates: []*genai.Candidate{{
-			Content: &genai.Content{Parts: parts},
-		}}}
-	}
-	tests := []struct {
-		name string
-		res  *genai.GenerateContentResponse
-		want *genai.Blob
-	}{
-		{name: "text before image", res: response(&genai.Part{Text: "Here is the image"}, &genai.Part{InlineData: jpeg}), want: jpeg},
-		{name: "png image", res: response(&genai.Part{InlineData: png}), want: png},
-		{name: "nil part before image", res: response(nil, &genai.Part{InlineData: jpeg}), want: jpeg},
-		{name: "skip thought image", res: response(&genai.Part{Thought: true, InlineData: jpeg}, &genai.Part{InlineData: png}), want: png},
-		{name: "nil response"},
-		{name: "no candidates", res: &genai.GenerateContentResponse{}},
-		{name: "nil candidate", res: &genai.GenerateContentResponse{Candidates: []*genai.Candidate{nil}}},
-		{name: "no content", res: &genai.GenerateContentResponse{Candidates: []*genai.Candidate{{}}}},
-		{name: "multiple candidates", res: &genai.GenerateContentResponse{Candidates: []*genai.Candidate{{}, {}}}},
-		{name: "no parts", res: response()},
-		{name: "text only", res: response(&genai.Part{Text: "Unable to generate image"})},
-		{name: "unsupported image", res: response(&genai.Part{InlineData: &genai.Blob{MIMEType: "image/webp", Data: []byte("webp")}})},
-		{name: "empty image", res: response(&genai.Part{InlineData: &genai.Blob{MIMEType: "image/png"}})},
-		{name: "thought image only", res: response(&genai.Part{Thought: true, InlineData: jpeg})},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			got, err := generatedImage(tt.res)
-			if tt.want == nil {
-				if err == nil {
-					t.Fatal("generatedImage() returned no error for a response without a supported image")
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("generatedImage() error = %v", err)
-			}
-			if got != tt.want {
-				t.Errorf("generatedImage() = %v, want %v", got, tt.want)
-			}
-		})
-	}
 }

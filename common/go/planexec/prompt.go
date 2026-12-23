@@ -1,11 +1,7 @@
 // Copyright (c) CurioSwitch (choko@curioswitch.org)
 // SPDX-License-Identifier: BUSL-1.1
 
-package llm
-
-func GenerateExecutionPlanPrompt() string {
-	return generateExecutionPlanPrompt
-}
+package planexec
 
 const generateExecutionPlanPrompt = `You help users schedule meal plans. The user has selected recipes to cook together as
 a meal. Provide an execution plan for the recipes. Group steps from different recipes together into step groups, trying to allow for

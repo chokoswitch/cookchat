@@ -5,10 +5,8 @@ package llm
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
-	"github.com/curioswitch/cookchat/common/cookchatdb"
 	"github.com/curioswitch/cookchat/frontend/server/internal/i18n"
 )
 
@@ -259,30 +257,15 @@ within a group. If there is any note for execution within a step group, such as 
 If there are any notes to consider when preparing the entire plan, return them.
 `
 
-func GenerateExecutionPlanPrompt() string {
-	return generateExecutionPlanPrompt
-}
-
-const generateExecutionPlanPrompt = `You help users schedule meal plans. The user has selected recipes to cook together as
-a meal. Provide an execution plan for the recipes. Group steps from different recipes together into step groups, trying to allow for
-parallel execution of steps within a group where possible. It is fine for a group to contain only a single step. For each output step,
-return only the recipeId and the zero-based stepIndex from the input recipe's content.steps array. Do not return or rewrite the step
-description or image URL. Do not include the same recipeId and stepIndex more than once. If there is any note for execution within
-a step group, such as which step to execute while waiting on another, provide it. If there are any notes to consider when preparing the
-entire plan, return them. Only return text in Japanese.
-`
-
 func ChatPlanPrompt(recentRecipes string, instructions string) string {
-	schemaBytes, _ := json.Marshal(cookchatdb.RecipeContentSchema) //nolint
 	if instructions != "" {
 		instructions = "The user's saved instructions for planning are: " + instructions
 	}
-	return fmt.Sprintf(chatPlanPrompt, recentRecipes, instructions, schemaBytes)
+	return fmt.Sprintf(chatPlanPrompt, recentRecipes, instructions)
 }
 
 const chatPlanPrompt = `You are a cooking assistant helping users to schedule meal plans via a text chat. Your goal is to assign
-meal plans to days based on a user's preferences. The final output will be a list, with each item corresponding to a day, and
-each item contains a meal plan.
+meal plans to days based on a user's preferences.
 
 Begin by asking the user how many days they want to prepare for, any ingredients they want to use, and any dietary restrictions or
 preferences.
@@ -319,20 +302,12 @@ The recipes the user has recently cooked are: %s. Avoid recommending the same re
 
 %s
 
-Suggest the recipes to the user with a useful snippet. Confirm if they want to include them in the plan. Do not present the recipe itself,
-just a title and description of it. If they confirm, continue until filling in the requsted plans.
+Suggest the recipes with a title and a useful snippet for each. Ask the user to confirm the selections. If they request
+changes, revise the suggestions and ask again. Keep chatting until the user has approved the recipes for all requested days.
 
-When the user is satisfied with the recipes, generate the meal plans. This is the final message of the conversation. The first line of the
-content must be "GENERATED MEAL PLAN" - do not add any text before it. The second line must be a JSON array, with each item corresponding
-to a day. Each item is an array of recipes. The recipes must have their content included as a JSON object. Do not copy from the sourced
-website, read it to understand the recipe and generate the recipe text yourself. The JSON schema for each recipe is as follows:
-%s
-
-An example response for two days with only partial detail filled in is
-[
-[{ "title": "Italian Pasta", "sourceUrl": "https://delishkitchen.tv/recipes/377812798647829683", "description": "A delightful pasta dish"}, { "title": "Caesar Salad", "description": "A fresh salad"}, { "title": "Minestrone Soup", "description": "A hearty soup"}],
-[{ "title": "Japanese Pasta", "sourceUrl": "https://www.orangepage.net/news-daily/35901", "description": "A delightful pasta dish"}, { "title": "Green Salad", "description": "A fresh salad"}, { "title": "Onion Soup", "description": "A hearty soup"}],
-]
+Once the user confirms the full plan, call submit_plan exactly once with all days in chronological order. For each day,
+include the main dish, side dish, and soup in that order. Provide complete recipes with their source URLs. Read the sources
+and write the recipe text in your own words. Never put full recipes or JSON in the chat. The app will confirm the submission.
 `
 
 const generateRecipeImagePrompt = `You support users generating recipes they will cook. Given the details of a recipe as JSON, generate

@@ -5,7 +5,6 @@ package updateplan
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"cloud.google.com/go/firestore"
@@ -15,7 +14,6 @@ import (
 	"github.com/curioswitch/cookchat/common/cookchatdb"
 	"github.com/curioswitch/cookchat/common/planexec"
 	frontendapi "github.com/curioswitch/cookchat/frontend/api/go"
-	"github.com/curioswitch/cookchat/frontend/server/internal/llm"
 )
 
 func NewHandler(genAI *genai.Client, store *firestore.Client) *Handler {
@@ -44,12 +42,12 @@ func (h *Handler) UpdatePlan(ctx context.Context, req *frontendapi.UpdatePlanReq
 		}
 	}
 
-	plan, err := h.fillPlan(ctx, cookchatdb.Plan{
+	plan := cookchatdb.Plan{
 		ID:      req.GetPlanId(),
 		Recipes: req.GetRecipeIds(),
-	})
-	if err != nil {
-		return nil, err
+	}
+	if err := planexec.Populate(ctx, h.genAI, recipes, &plan); err != nil {
+		return nil, fmt.Errorf("updateplan: %w", err)
 	}
 
 	userID := firebaseauth.TokenFromContext(ctx).UID
@@ -61,52 +59,4 @@ func (h *Handler) UpdatePlan(ctx context.Context, req *frontendapi.UpdatePlanReq
 	}
 
 	return &frontendapi.UpdatePlanResponse{}, nil
-}
-
-func (h *Handler) fillPlan(ctx context.Context, plan cookchatdb.Plan) (cookchatdb.Plan, error) {
-	recipeDocs, err := h.store.Collection("recipes").Query.WhereEntity(firestore.PropertyFilter{
-		Path: "id", Operator: "in", Value: plan.Recipes,
-	}).Documents(ctx).GetAll()
-	if err != nil {
-		return plan, fmt.Errorf("updateplan: fetching recipes for plan: %w", err)
-	}
-
-	recipes := make([]cookchatdb.Recipe, len(recipeDocs))
-	content := make([]*genai.Content, len(recipeDocs))
-	for i, doc := range recipeDocs {
-		if err := doc.DataTo(&recipes[i]); err != nil {
-			return plan, fmt.Errorf("updateplan: decoding recipe: %w", err)
-		}
-		recipeJSON, err := json.Marshal(planexec.RecipeInput{
-			RecipeID: recipes[i].ID,
-			Content:  recipes[i].Content,
-		})
-		if err != nil {
-			return plan, fmt.Errorf("updateplan: marshalling recipe document to JSON: %w", err)
-		}
-		content[i] = genai.NewContentFromText(string(recipeJSON), genai.RoleUser)
-	}
-
-	res, err := h.genAI.Models.GenerateContent(ctx, "gemini-4-hydrogen", content, &genai.GenerateContentConfig{
-		SystemInstruction: genai.NewContentFromText(llm.GenerateExecutionPlanPrompt(), genai.RoleModel),
-		ResponseMIMEType:  "application/json",
-		ResponseSchema:    planexec.ResponseSchema(),
-	})
-	if err != nil {
-		return plan, fmt.Errorf("updateplan: calling GenerateContent for execution plan: %w", err)
-	}
-	if len(res.Candidates) != 1 || len(res.Candidates[0].Content.Parts) != 1 || res.Candidates[0].Content.Parts[0].Text == "" {
-		return plan, fmt.Errorf("updateplan: unexpected response from generate ai for execution plan: %v", res)
-	}
-	var generatedPlan planexec.GeneratedPlan
-	if err := json.Unmarshal([]byte(res.Candidates[0].Content.Parts[0].Text), &generatedPlan); err != nil {
-		return plan, fmt.Errorf("updateplan: failed to unmarshal received plan: %w", err)
-	}
-	stepGroups, err := planexec.ResolveStepGroups(generatedPlan.StepGroups, recipes)
-	if err != nil {
-		return plan, fmt.Errorf("updateplan: resolving generated step references: %w", err)
-	}
-	plan.StepGroups = stepGroups
-	plan.Notes = generatedPlan.Notes
-	return plan, nil
 }

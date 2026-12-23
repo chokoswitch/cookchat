@@ -6,11 +6,14 @@
 package planexec
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 
 	"google.golang.org/genai"
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
+	"github.com/curioswitch/cookchat/common/gemini"
 )
 
 // RecipeInput identifies a recipe and provides the content whose zero-based
@@ -41,58 +44,78 @@ type GeneratedPlan struct {
 	Notes      []string             `json:"notes"`
 }
 
-// ResponseSchema returns the schema for an AI-generated execution plan.
-func ResponseSchema() *genai.Schema {
-	return &genai.Schema{
-		Type:        "object",
-		Description: "The grouped steps for preparing a meal.",
-		Properties: map[string]*genai.Schema{
-			"stepGroups": {
-				Type:        "array",
-				Description: "Groups of recipe step references to execute together.",
-				Items: &genai.Schema{
-					Type: "object",
-					Properties: map[string]*genai.Schema{
-						"label": {
-							Type:        "string",
-							Description: "The label of the step group, e.g. 準備, 調理, 仕上げ.",
-						},
-						"steps": {
-							Type:        "array",
-							Description: "References to original recipe steps.",
-							Items: &genai.Schema{
-								Type: "object",
-								Properties: map[string]*genai.Schema{
-									"recipeId": {
-										Type:        "string",
-										Description: "The recipeId from the input recipe.",
-									},
-									"stepIndex": {
-										Type:        "integer",
-										Description: "The zero-based index in the input recipe's content.steps array.",
-									},
+// Populate generates the execution plan and resolves all references before updating plan.
+func Populate(ctx context.Context, client *genai.Client, recipes []cookchatdb.Recipe, plan *cookchatdb.Plan) error {
+	inputs := make([]string, len(recipes))
+	for i, recipe := range recipes {
+		data, err := json.Marshal(RecipeInput{RecipeID: recipe.ID, Content: recipe.Content})
+		if err != nil {
+			return fmt.Errorf("planexec: encoding recipe %q: %w", recipe.ID, err)
+		}
+		inputs[i] = string(data)
+	}
+	generated, err := gemini.GenerateJSON[GeneratedPlan](ctx, client, generateExecutionPlanPrompt, responseSchema, inputs...)
+	if err != nil {
+		return fmt.Errorf("planexec: generating execution plan: %w", err)
+	}
+	groups, err := ResolveStepGroups(generated.StepGroups, recipes)
+	if err != nil {
+		return err
+	}
+	plan.StepGroups = groups
+	plan.Notes = generated.Notes
+	return nil
+}
+
+var responseSchema = map[string]any{
+	"type":        "object",
+	"description": "The grouped steps for preparing a meal.",
+	"properties": map[string]any{
+		"stepGroups": map[string]any{
+			"type":        "array",
+			"description": "Groups of recipe step references to execute together.",
+			"items": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"label": map[string]any{
+						"type":        "string",
+						"description": "The label of the step group, e.g. 準備, 調理, 仕上げ.",
+					},
+					"steps": map[string]any{
+						"type":        "array",
+						"description": "References to original recipe steps.",
+						"items": map[string]any{
+							"type": "object",
+							"properties": map[string]any{
+								"recipeId": map[string]any{
+									"type":        "string",
+									"description": "The recipeId from the input recipe.",
 								},
-								Required: []string{"recipeId", "stepIndex"},
+								"stepIndex": map[string]any{
+									"type":        "integer",
+									"description": "The zero-based index in the input recipe's content.steps array.",
+								},
 							},
-						},
-						"note": {
-							Type:        "string",
-							Description: "A useful note for executing the steps in this group.",
+							"required": []string{"recipeId", "stepIndex"},
 						},
 					},
-					Required: []string{"label", "steps"},
+					"note": map[string]any{
+						"type":        "string",
+						"description": "A useful note for executing the steps in this group.",
+					},
 				},
-			},
-			"notes": {
-				Type:        "array",
-				Description: "Useful notes for preparing the entire meal.",
-				Items: &genai.Schema{
-					Type: "string",
-				},
+				"required": []string{"label", "steps"},
 			},
 		},
-		Required: []string{"stepGroups"},
-	}
+		"notes": map[string]any{
+			"type":        "array",
+			"description": "Useful notes for preparing the entire meal.",
+			"items": map[string]any{
+				"type": "string",
+			},
+		},
+	},
+	"required": []string{"stepGroups"},
 }
 
 // ResolveStepGroups replaces generated step references with the description

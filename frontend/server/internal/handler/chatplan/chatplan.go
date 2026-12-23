@@ -4,9 +4,8 @@
 package chatplan
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -22,11 +21,11 @@ import (
 	taskspb "cloud.google.com/go/cloudtasks/apiv2/cloudtaskspb"
 	discoveryengine "cloud.google.com/go/discoveryengine/apiv1"
 	"cloud.google.com/go/firestore"
-	"github.com/cenkalti/backoff/v7"
 	"github.com/curioswitch/go-usegcp/middleware/firebaseauth"
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/api/iterator"
 	"google.golang.org/genai"
+	"google.golang.org/genai/interactions/models/interactions"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
@@ -59,61 +58,12 @@ type Handler struct {
 	filesBucket string
 }
 
-const (
-	generatedMealPlanPrefix = "GENERATED MEAL PLAN\n"
-	partialUpdateInterval   = 500 * time.Millisecond
-)
-
-type chatPlanGeneration struct {
-	text string
-	urls []string
-}
-
-func streamGenerationError(err error, receivedText bool) error {
-	err = fmt.Errorf("chatplan: streaming GenerateContent for plan: %w", err)
-	var apiErr genai.APIError
-	if receivedText || (errors.As(err, &apiErr) && apiErr.Code >= 400 && apiErr.Code < 500 &&
-		apiErr.Code != http.StatusRequestTimeout && apiErr.Code != http.StatusTooManyRequests) {
-		// Retrying an invalid request cannot succeed. Retrying after publishing text
-		// would replace the answer the user is already reading.
-		return backoff.Permanent(err)
-	}
-	return err
-}
-
-func visibleStreamingContent(text string) string {
-	normalized := strings.TrimLeft(text, " \t\r\n")
-	if strings.HasPrefix(generatedMealPlanPrefix, normalized) || strings.HasPrefix(normalized, generatedMealPlanPrefix) {
-		return ""
-	}
-	return strings.TrimSpace(text)
-}
-
-func addResponseURLs(urls map[string]struct{}, res *genai.GenerateContentResponse) {
-	if len(res.Candidates) == 0 {
-		return
-	}
-	candidate := res.Candidates[0]
-	if cm := candidate.CitationMetadata; cm != nil {
-		for _, citation := range cm.Citations {
-			if u := citation.URI; u != "" {
-				urls[u] = struct{}{}
-			}
-		}
-	}
-	if gm := candidate.GroundingMetadata; gm != nil {
-		for _, chunk := range gm.GroundingChunks {
-			if chunk.Web != nil && chunk.Web.URI != "" {
-				urls[chunk.Web.URI] = struct{}{}
-			}
-		}
-	}
-}
+const partialUpdateInterval = 500 * time.Millisecond
 
 func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest) (*frontendapi.ChatPlanResponse, error) {
 	userID := firebaseauth.TokenFromContext(ctx).UID
 
-	var uploadedImage *genai.File
+	var attachment *interactions.ImageContent
 	if imageURLs := req.GetImageUrls(); len(imageURLs) == 1 {
 		imageBytes, mimeType, err := downloadFirebaseImage(
 			ctx,
@@ -124,11 +74,9 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 		if err != nil {
 			return nil, err
 		}
-		uploadedImage, err = h.genAI.Files.Upload(ctx, bytes.NewReader(imageBytes), &genai.UploadFileConfig{
-			MIMEType: mimeType,
-		})
-		if err != nil {
-			return nil, fmt.Errorf("chatplan: uploading attached image to genai: %w", err)
+		attachment = &interactions.ImageContent{
+			Data:     new(base64.StdEncoding.EncodeToString(imageBytes)),
+			MimeType: new(interactions.ImageContentMimeType(mimeType)),
 		}
 	}
 
@@ -192,18 +140,8 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 		ImageURLs: req.GetImageUrls(),
 	})
 
-	content := make([]*genai.Content, len(chat.Messages))
-	for i, message := range chat.Messages {
-		role := genai.Role(genai.RoleUser)
-		if message.Role == cookchatdb.ChatRoleAssistant {
-			role = genai.RoleModel
-		}
-		parts := []*genai.Part{genai.NewPartFromText(message.Content)}
-		if i == len(chat.Messages)-1 && uploadedImage != nil {
-			parts = append(parts, genai.NewPartFromURI(uploadedImage.URI, uploadedImage.MIMEType))
-		}
-		content[i] = genai.NewContentFromParts(parts, role)
-	}
+	history := chatHistory(chat.Messages, attachment)
+	prompt := llm.ChatPlanPrompt(strings.Join(recentRecipes, ", "), user.PlanPrompt)
 
 	// Save so if user refreshes during the slow chat call we can continue in a pending state.
 	chat.Messages = append(chat.Messages, cookchatdb.ChatMessage{
@@ -219,7 +157,7 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 	lastPublishedContent := ""
 	lastPublishedAt := time.Time{}
 	publishPartial := func(text string) error {
-		visible := visibleStreamingContent(text)
+		visible := strings.TrimSpace(text)
 		if visible == "" || visible == lastPublishedContent {
 			return nil
 		}
@@ -237,43 +175,7 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 		return nil
 	}
 
-	generation, err := backoff.Retry(ctx, func() (*chatPlanGeneration, error) {
-		var text strings.Builder
-		urls := make(map[string]struct{})
-		receivedText := false
-		stream := h.genAI.Models.GenerateContentStream(ctx, "gemini-4-hydrogen", content, &genai.GenerateContentConfig{
-			SystemInstruction: genai.NewContentFromText(llm.ChatPlanPrompt(strings.Join(recentRecipes, ", "), user.PlanPrompt), genai.RoleModel),
-			ThinkingConfig: &genai.ThinkingConfig{
-				ThinkingLevel: genai.ThinkingLevelLow,
-			},
-			Tools: []*genai.Tool{
-				{
-					GoogleSearch: &genai.GoogleSearch{},
-				},
-			},
-		})
-		for res, streamErr := range stream {
-			if streamErr != nil {
-				return nil, streamGenerationError(streamErr, receivedText)
-			}
-			chunkText := res.Text()
-			if chunkText != "" {
-				receivedText = true
-				text.WriteString(chunkText)
-				if err := publishPartial(text.String()); err != nil {
-					return nil, backoff.Permanent(err)
-				}
-			}
-			addResponseURLs(urls, res)
-		}
-		if text.Len() == 0 {
-			return nil, errors.New("chatplan: generate ai returned an empty response")
-		}
-		return &chatPlanGeneration{
-			text: text.String(),
-			urls: slices.Collect(maps.Keys(urls)),
-		}, nil
-	})
+	generation, err := h.streamPlan(ctx, prompt, history, publishPartial)
 	if err != nil {
 		// Back out with best-effort
 		chat.Messages = chat.Messages[:len(chat.Messages)-2]
@@ -283,17 +185,12 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 		return nil, err
 	}
 
-	resText := strings.TrimSpace(generation.text)
-	if _, resJSON, ok := strings.Cut(resText, generatedMealPlanPrefix); ok {
-		var plans [][]cookchatdb.RecipeContent
-		if err := json.Unmarshal([]byte(resJSON), &plans); err != nil {
-			return nil, fmt.Errorf("chatplan: error deserializing LLM JSON response: %w", err)
-		}
+	if len(generation.days) > 0 {
 		start := chat.Start
 		if start.IsZero() {
 			start = time.Now()
 		}
-		for i, planContent := range plans {
+		for i, planContent := range generation.days {
 			plan, err := h.savePlan(ctx, planContent, start, i)
 			if err != nil {
 				return nil, err
@@ -338,17 +235,16 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 			if chat.PlanID == "" {
 				chat.PlanID = planID
 			}
-			// TODO: Do something better
-			switch i18n.UserLanguage(ctx) {
-			case "ja":
-				chat.Messages[len(chat.Messages)-1].Content = "あなたの献立を作成しました。"
-			default:
-				chat.Messages[len(chat.Messages)-1].Content = "Created your meal plan."
-			}
-			chat.Messages[len(chat.Messages)-1].Pending = false
-			if _, err := chats.Doc(chat.ID).Set(ctx, chat); err != nil {
-				return nil, fmt.Errorf("chatplan: saving chat plan ID: %w", err)
-			}
+		}
+		switch i18n.UserLanguage(ctx) {
+		case "ja":
+			chat.Messages[len(chat.Messages)-1].Content = "あなたの献立を作成しました。"
+		default:
+			chat.Messages[len(chat.Messages)-1].Content = "Created your meal plan."
+		}
+		chat.Messages[len(chat.Messages)-1].Pending = false
+		if _, err := chats.Doc(chat.ID).Set(ctx, chat); err != nil {
+			return nil, fmt.Errorf("chatplan: saving chat plan ID: %w", err)
 		}
 		return &frontendapi.ChatPlanResponse{
 			ChatId: chat.ID,
@@ -356,7 +252,7 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 		}, nil
 	}
 
-	chat.Messages[len(chat.Messages)-1].Content = resText
+	chat.Messages[len(chat.Messages)-1].Content = strings.TrimSpace(generation.text)
 	chat.Messages[len(chat.Messages)-1].Pending = false
 
 	if _, err := chats.Doc(chat.ID).Set(ctx, chat); err != nil {
@@ -482,9 +378,9 @@ func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.Reci
 	language := i18n.UserLanguage(ctx)
 	var grp errgroup.Group
 	plan := cookchatdb.Plan{
-		Recipes: make([]string, 0, len(recipeContents)),
+		Recipes: make([]string, len(recipeContents)),
 	}
-	for _, content := range recipeContents {
+	for i, content := range recipeContents {
 		grp.Go(func() error {
 			recipeID := h.store.Collection("recipes").NewDoc().ID
 			docID := "chatplan-" + recipeID
@@ -521,18 +417,20 @@ func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.Reci
 				}
 			}
 
-			if existing, err := h.store.Collection("recipes").Doc(docID).Get(ctx); status.Code(err) != codes.NotFound {
+			rDoc := h.store.Collection("recipes").Doc(docID)
+			if existing, err := rDoc.Get(ctx); err == nil {
 				idAny, _ := existing.DataAt("id")
 				if idStr, ok := idAny.(string); ok {
-					plan.Recipes = append(plan.Recipes, idStr)
+					plan.Recipes[i] = idStr
 					return nil
 				}
+			} else if status.Code(err) != codes.NotFound {
+				return fmt.Errorf("chatplan: looking up recipe %q: %w", docID, err)
 			}
-			rDoc := h.store.Collection("recipes").Doc(docID)
 			if _, err := rDoc.Create(ctx, recipe); err != nil {
 				return fmt.Errorf("chatplan: saving recipe %q: %w", recipe.ID, err)
 			}
-			plan.Recipes = append(plan.Recipes, recipeID)
+			plan.Recipes[i] = recipeID
 
 			return nil
 		})
