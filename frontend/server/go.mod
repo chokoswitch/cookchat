@@ -3,13 +3,12 @@ module github.com/curioswitch/cookchat/frontend/server
 go 1.27.5
 
 require (
-	cloud.google.com/go/cloudtasks v1.21.1
-	cloud.google.com/go/discoveryengine v1.39.0
-	cloud.google.com/go/firestore v1.29.2
-	cloud.google.com/go/storage v1.71.1
+	cloud.google.com/go/cloudtasks v1.22.0
+	cloud.google.com/go/discoveryengine v1.40.0
+	cloud.google.com/go/firestore v1.30.0
+	cloud.google.com/go/storage v1.72.0
 	connectrpc.com/connect/v2 v2.2.0
 	firebase.google.com/go/v4 v4.23.0
-	github.com/cenkalti/backoff/v7 v7.0.3
 	github.com/curioswitch/cookchat/common v0.0.0-00010101000000-000000000000
 	github.com/curioswitch/cookchat/frontend/api v0.0.0-00010101000000-000000000000
 	github.com/curioswitch/cookchat/tasks/api v0.0.0-00010101000000-000000000000
@@ -19,7 +18,7 @@ require (
 	github.com/openai/openai-go/v3 v3.111.0
 	golang.org/x/sync v0.25.0
 	google.golang.org/api v0.319.0
-	google.golang.org/genai v1.82.0
+	google.golang.org/genai v1.85.0
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 )
@@ -83,7 +82,7 @@ require (
 	go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp v1.47.0 // indirect
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.47.0 // indirect
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.47.0 // indirect
-	go.opentelemetry.io/otel/exporters/stdout/stdoutmetric v1.47.0 // indirect
+	go.opentelemetry.io/otel/exporters/stdout/stdoutmetric v1.48.0 // indirect
 	go.opentelemetry.io/otel/exporters/stdout/stdouttrace v1.47.0 // indirect
 	go.opentelemetry.io/otel/log v1.48.0 // indirect
 	go.opentelemetry.io/otel/metric v1.48.0 // indirect
@@ -100,7 +99,7 @@ require (
 	golang.org/x/time v0.16.0 // indirect
 	google.golang.org/appengine/v2 v2.0.6 // indirect
 	google.golang.org/genproto v0.0.0-20261123191846-1e707ab9fbc2 // indirect
-	google.golang.org/genproto/googleapis/api v0.0.0-20261123191846-1e707ab9fbc2 // indirect
+	google.golang.org/genproto/googleapis/api v0.0.0-20261208174415-ec42e8b014cb // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb // indirect
 )
 

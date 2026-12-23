@@ -12,10 +12,8 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"os"
 	"sync/atomic"
-	"time"
 
 	"cloud.google.com/go/storage"
 	firebase "firebase.google.com/go/v4"
@@ -143,7 +141,7 @@ func run(ctx context.Context, project, bucket, resumeFrom string) error {
 				Content:      source.Content,
 			}
 			slog.Info("post-processing recipe", "sourceId", source.SourceID, "title", source.Content.Title)
-			if err := postProcessWithRetry(grpCtx, processor, recipe); err != nil {
+			if err := processor.PostProcessRecipe(grpCtx, recipe); err != nil {
 				return fmt.Errorf("post-process recipe %s: %w", source.SourceID, err)
 			}
 			recipe.Status = cookchatdb.RecipeStatusActive
@@ -167,50 +165,6 @@ func recipesToImport(recipes []sourceRecipe, resumeFrom string) ([]sourceRecipe,
 		}
 	}
 	return nil, fmt.Errorf("resume source ID %q not found", resumeFrom)
-}
-
-func postProcessWithRetry(ctx context.Context, processor *recipegen.PostProcessor, recipe *cookchatdb.Recipe) error {
-	const maxAttempts = 6
-	backoff := 10 * time.Second
-	for attempt := 1; ; attempt++ {
-		err := processor.PostProcessRecipe(ctx, recipe)
-		if err == nil || !isRetryable(err) || attempt == maxAttempts {
-			if err != nil {
-				return fmt.Errorf("post-process attempt %d: %w", attempt, err)
-			}
-			return nil
-		}
-
-		delay := backoff
-		slog.Warn("transient post-processing failure; retrying", "sourceId", recipe.SourceID, "attempt", attempt, "nextAttempt", attempt+1, "delay", delay, "error", err)
-		timer := time.NewTimer(delay)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return fmt.Errorf("wait to retry post-processing: %w", ctx.Err())
-		case <-timer.C:
-		}
-
-		// A failed post-processing attempt can leave partially generated fields.
-		// Clear them so the retry regenerates every translation and image.
-		recipe.LocalizedContent = nil
-		recipe.ImageURL = ""
-		recipe.StepImageURLs = nil
-		backoff = min(backoff*2, time.Minute)
-	}
-}
-
-func isRetryable(err error) bool {
-	var apiErr genai.APIError
-	if !errors.As(err, &apiErr) {
-		return false
-	}
-	switch apiErr.Code {
-	case http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
-		return true
-	default:
-		return false
-	}
 }
 
 func validate(recipes []sourceRecipe) error {

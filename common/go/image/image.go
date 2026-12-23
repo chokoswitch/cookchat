@@ -27,7 +27,8 @@ func NewWriter(io *file.IO) *Writer {
 
 func (w *Writer) WriteGenAIImage(ctx context.Context, path string, blob *genai.Blob) (string, error) {
 	var image []byte
-	if blob.MIMEType == "image/png" {
+	switch blob.MIMEType {
+	case "image/png":
 		img, err := png.Decode(bytes.NewReader(blob.Data))
 		if err != nil {
 			return "", fmt.Errorf("image: decoding png image: %w", err)
@@ -37,10 +38,10 @@ func (w *Writer) WriteGenAIImage(ctx context.Context, path string, blob *genai.B
 			return "", fmt.Errorf("image: encoding png to jpeg: %w", err)
 		}
 		image = buf.Bytes()
-	} else if blob.MIMEType != "image/jpeg" {
-		return "", fmt.Errorf("image: unsupported mime type %s", blob.MIMEType)
-	} else {
+	case "image/jpeg":
 		image = blob.Data
+	default:
+		return "", fmt.Errorf("image: unsupported mime type %s", blob.MIMEType)
 	}
 
 	url, err := w.io.WriteFile(ctx, path, "image/jpeg", image)

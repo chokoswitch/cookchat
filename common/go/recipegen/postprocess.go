@@ -6,7 +6,6 @@ package recipegen
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sync"
 
@@ -16,6 +15,7 @@ import (
 	"google.golang.org/genai"
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
+	"github.com/curioswitch/cookchat/common/gemini"
 	"github.com/curioswitch/cookchat/common/image"
 	"github.com/curioswitch/cookchat/common/prompts"
 	"github.com/curioswitch/cookchat/common/protoschema"
@@ -164,56 +164,18 @@ func (p *PostProcessor) PostProcessRecipe(ctx context.Context, recipe *cookchatd
 }
 
 func (p *PostProcessor) translateRecipe(ctx context.Context, rID string, contentJSON string, from cookchatdb.LanguageCode, to cookchatdb.LanguageCode) (*cookchatdb.RecipeContent, error) {
-<<<<<<< Updated upstream
-	res, err := p.genAI.Models.GenerateContent(ctx, "gemini-4-hydrogen", []*genai.Content{
-		genai.NewContentFromText(contentJSON, genai.RoleUser),
-	}, &genai.GenerateContentConfig{
-		SystemInstruction: genai.NewContentFromText(prompts.TranslateRecipe(from, to), genai.RoleModel),
-		ResponseMIMEType:  "application/json",
-		ResponseSchema:    cookchatdb.RecipeContentSchema,
-	})
-=======
 	content, err := gemini.GenerateJSON[cookchatdb.RecipeContent](ctx, p.genAI, prompts.TranslateRecipe(from, to), protoschema.RecipeContent, contentJSON)
->>>>>>> Stashed changes
 	if err != nil {
 		return nil, fmt.Errorf("recipegen: translating recipe %s from %s to %s: %w", rID, from, to, err)
-	}
-	text := res.Text()
-	if text == "" {
-		return nil, fmt.Errorf("recipegen: unexpected response from genai for translation request: %v", res)
-	}
-
-	var content cookchatdb.RecipeContent
-	if err := json.Unmarshal([]byte(text), &content); err != nil {
-		return nil, fmt.Errorf("recipegen: unmarshalling translated recipe %s from %s to %s: %w", rID, from, to, err)
 	}
 	content.Version = prompts.VerTranslateRecipe
 	return &content, nil
 }
 
 func (p *PostProcessor) rewriteRecipe(ctx context.Context, rID string, contentJSON string) (*cookchatdb.RecipeContent, error) {
-<<<<<<< Updated upstream
-	res, err := p.genAI.Models.GenerateContent(ctx, "gemini-4-hydrogen", []*genai.Content{
-		genai.NewContentFromText(contentJSON, genai.RoleUser),
-	}, &genai.GenerateContentConfig{
-		SystemInstruction: genai.NewContentFromText(prompts.RewriteRecipe(), genai.RoleModel),
-		ResponseMIMEType:  "application/json",
-		ResponseSchema:    cookchatdb.RecipeContentSchema,
-	})
-=======
 	content, err := gemini.GenerateJSON[cookchatdb.RecipeContent](ctx, p.genAI, prompts.RewriteRecipe(), protoschema.RecipeContent, contentJSON)
->>>>>>> Stashed changes
 	if err != nil {
 		return nil, fmt.Errorf("recipegen: rewriting recipe %s: %w", rID, err)
-	}
-	text := res.Text()
-	if text == "" {
-		return nil, fmt.Errorf("recipegen: unexpected response from genai for rewrite request: %v", res)
-	}
-
-	var content cookchatdb.RecipeContent
-	if err := json.Unmarshal([]byte(text), &content); err != nil {
-		return nil, fmt.Errorf("recipegen: unmarshalling rewritten recipe %s: %w", rID, err)
 	}
 	content.Version = prompts.VerRewriteRecipe
 	return &content, nil
@@ -228,15 +190,7 @@ func (p *PostProcessor) generateImage(ctx context.Context, path, contentJSON, pr
 		defer p.imageSlots.Release(1)
 	}
 
-	res, err := p.genAI.Models.GenerateContent(ctx, "gemini-nano-banana-3", genai.Text(contentJSON), &genai.GenerateContentConfig{
-		ResponseModalities: []string{"IMAGE"},
-		ThinkingConfig:     &genai.ThinkingConfig{ThinkingLevel: genai.ThinkingLevelMinimal},
-		SystemInstruction:  genai.NewContentFromText(prompt, genai.RoleModel),
-	})
-	if err != nil {
-		return "", fmt.Errorf("recipegen: generating %s: %w", path, err)
-	}
-	blob, err := generatedImage(res)
+	blob, err := gemini.GenerateImage(ctx, p.genAI, prompt, contentJSON)
 	if err != nil {
 		return "", fmt.Errorf("recipegen: generating %s: %w", path, err)
 	}
@@ -246,21 +200,4 @@ func (p *PostProcessor) generateImage(ctx context.Context, path, contentJSON, pr
 		return "", fmt.Errorf("recipegen: writing %s: %w", path, err)
 	}
 	return url, nil
-}
-
-func generatedImage(res *genai.GenerateContentResponse) (*genai.Blob, error) {
-	if res == nil || len(res.Candidates) != 1 || res.Candidates[0] == nil || res.Candidates[0].Content == nil {
-		return nil, errors.New("expected one image generation candidate with content")
-	}
-	candidate := res.Candidates[0]
-	for _, part := range candidate.Content.Parts {
-		if part == nil || part.InlineData == nil || part.Thought {
-			continue
-		}
-		blob := part.InlineData
-		if (blob.MIMEType == "image/jpeg" || blob.MIMEType == "image/png") && len(blob.Data) > 0 {
-			return blob, nil
-		}
-	}
-	return nil, fmt.Errorf("image generation returned no supported image data (finish reason: %s)", candidate.FinishReason)
 }

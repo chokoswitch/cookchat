@@ -22,6 +22,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
+	"github.com/curioswitch/cookchat/common/gemini"
 	frontendapi "github.com/curioswitch/cookchat/frontend/api/go"
 	"github.com/curioswitch/cookchat/frontend/server/internal/config"
 	"github.com/curioswitch/cookchat/frontend/server/internal/llm"
@@ -54,13 +55,11 @@ func (h *Handler) GeneratePlan(ctx context.Context, req *frontendapi.GeneratePla
 			Value:    []string{string(cookchatdb.RecipeSourceAI), string(cookchatdb.RecipeSourceCookpad)},
 		}).Documents(ctx)
 
-	var content []*genai.Content
-
 	reqJSONBytes, err := protojson.Marshal(req)
 	if err != nil {
 		return nil, fmt.Errorf("generateplan: marshalling user request to JSON: %w", err)
 	}
-	content = append(content, genai.NewContentFromText(string(reqJSONBytes), genai.RoleUser))
+	content := []string{string(reqJSONBytes)}
 
 	for {
 		doc, err := recipeDocs.Next()
@@ -68,45 +67,19 @@ func (h *Handler) GeneratePlan(ctx context.Context, req *frontendapi.GeneratePla
 			break
 		}
 
+		if err != nil {
+			return nil, fmt.Errorf("generateplan: reading recipe: %w", err)
+		}
 		recipeJSON, err := json.Marshal(doc.Data())
 		if err != nil {
 			return nil, fmt.Errorf("generateplan: marshalling recipe document to JSON: %w", err)
 		}
-		content = append(content, genai.NewContentFromText(string(recipeJSON), genai.RoleUser))
+		content = append(content, string(recipeJSON))
 	}
 
-	res, err := h.genAI.Models.GenerateContent(ctx, "gemini-4-hydrogen", content, &genai.GenerateContentConfig{
-		SystemInstruction: genai.NewContentFromText(llm.GeneratePlanPrompt(), genai.RoleModel),
-		ResponseMIMEType:  "application/json",
-		ResponseSchema: &genai.Schema{
-			Type:        "array",
-			Description: "The days of the meal plan.",
-			Items: &genai.Schema{
-				Type:        "object",
-				Description: "The recipes of a day in the meal plan.",
-				Properties: map[string]*genai.Schema{
-					"recipes": {
-						Type:        "array",
-						Description: "The recipe IDs for the day.",
-						Items: &genai.Schema{
-							Type: "string",
-						},
-					},
-				},
-				Required: []string{"recipes"},
-			},
-		},
-	})
+	plans, err := gemini.GenerateJSON[[]cookchatdb.Plan](ctx, h.genAI, llm.GeneratePlanPrompt(), planSchema, content...)
 	if err != nil {
-		return nil, fmt.Errorf("generateplan: calling GenerateContent for plan: %w", err)
-	}
-	if len(res.Candidates) != 1 || len(res.Candidates[0].Content.Parts) != 1 || res.Candidates[0].Content.Parts[0].Text == "" {
-		return nil, fmt.Errorf("generateplan: unexpected response from generate ai for plan: %v", res)
-	}
-
-	var plans []cookchatdb.Plan
-	if err := json.Unmarshal([]byte(res.Candidates[0].Content.Parts[0].Text), &plans); err != nil {
-		return nil, fmt.Errorf("generateplan: failed to unmarshal received plan: %w", err)
+		return nil, fmt.Errorf("generateplan: generating plan: %w", err)
 	}
 	if len(plans) != int(req.GetNumDays()) {
 		return nil, fmt.Errorf("generateplan: unexpected number of days in plan: got %d, want %d", len(plans), req.GetNumDays())
@@ -171,4 +144,23 @@ func (h *Handler) GeneratePlan(ctx context.Context, req *frontendapi.GeneratePla
 	}
 
 	return &frontendapi.GeneratePlanResponse{}, nil
+}
+
+var planSchema = map[string]any{
+	"type":        "array",
+	"description": "The days of the meal plan.",
+	"items": map[string]any{
+		"type":        "object",
+		"description": "The recipes of a day in the meal plan.",
+		"properties": map[string]any{
+			"recipes": map[string]any{
+				"type":        "array",
+				"description": "The recipe IDs for the day.",
+				"items": map[string]any{
+					"type": "string",
+				},
+			},
+		},
+		"required": []string{"recipes"},
+	},
 }
