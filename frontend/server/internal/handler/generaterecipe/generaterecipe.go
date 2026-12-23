@@ -11,8 +11,14 @@ import (
 	"cloud.google.com/go/firestore"
 	"cloud.google.com/go/storage"
 	"google.golang.org/genai"
+	"google.golang.org/protobuf/encoding/protojson"
 
+<<<<<<< Updated upstream
 	"github.com/curioswitch/cookchat/common/cookchatdb"
+=======
+	"github.com/curioswitch/cookchat/common/gemini"
+	"github.com/curioswitch/cookchat/common/protoschema"
+>>>>>>> Stashed changes
 	frontendapi "github.com/curioswitch/cookchat/frontend/api/go"
 	"github.com/curioswitch/cookchat/frontend/server/internal/llm"
 )
@@ -34,6 +40,7 @@ type Handler struct {
 }
 
 func (h *Handler) GenerateRecipe(ctx context.Context, req *frontendapi.GenerateRecipeRequest) (*frontendapi.GenerateRecipeResponse, error) {
+<<<<<<< Updated upstream
 	res, err := h.genAI.Models.GenerateContent(ctx, "gemini-4-hydrogen", []*genai.Content{
 		genai.NewContentFromText(req.GetPrompt(), genai.RoleUser),
 	}, &genai.GenerateContentConfig{
@@ -41,6 +48,9 @@ func (h *Handler) GenerateRecipe(ctx context.Context, req *frontendapi.GenerateR
 		ResponseMIMEType:  "application/json",
 		ResponseSchema:    cookchatdb.RecipeContentSchema,
 	})
+=======
+	data, err := gemini.GenerateJSON[json.RawMessage](ctx, h.genAI, llm.GenerateRecipePrompt(), protoschema.AddRecipeRequest, req.GetPrompt())
+>>>>>>> Stashed changes
 	if err != nil {
 		return nil, fmt.Errorf("generaterecipe: generating content: %w", err)
 	}
@@ -53,35 +63,9 @@ func (h *Handler) GenerateRecipe(ctx context.Context, req *frontendapi.GenerateR
 		return nil, fmt.Errorf("generaterecipe: failed to unmarshal content: %w", err)
 	}
 
-	addRecipe := &frontendapi.AddRecipeRequest{
-		Title:       recipe.Title,
-		Description: recipe.Description,
-		ServingSize: recipe.ServingSize,
-	}
-	addRecipe.Ingredients = make([]*frontendapi.RecipeIngredient, len(recipe.Ingredients))
-	for i, ingredient := range recipe.Ingredients {
-		addRecipe.Ingredients[i] = &frontendapi.RecipeIngredient{
-			Name:     ingredient.Name,
-			Quantity: ingredient.Quantity,
-		}
-	}
-	for _, section := range recipe.AdditionalIngredients {
-		sectionReq := &frontendapi.IngredientSection{
-			Title: section.Title,
-		}
-		sectionReq.Ingredients = make([]*frontendapi.RecipeIngredient, len(section.Ingredients))
-		for i, ingredient := range section.Ingredients {
-			sectionReq.Ingredients[i] = &frontendapi.RecipeIngredient{
-				Name:     ingredient.Name,
-				Quantity: ingredient.Quantity,
-			}
-		}
-		addRecipe.AdditionalIngredients = append(addRecipe.AdditionalIngredients, sectionReq)
-	}
-	for _, step := range recipe.Steps {
-		addRecipe.Steps = append(addRecipe.Steps, &frontendapi.AddRecipeRequest_AddRecipeStep{
-			Description: step.Description,
-		})
+	addRecipe := &frontendapi.AddRecipeRequest{}
+	if err := protojson.Unmarshal(data, addRecipe); err != nil {
+		return nil, fmt.Errorf("generaterecipe: decoding generated recipe: %w", err)
 	}
 
 	return &frontendapi.GenerateRecipeResponse{

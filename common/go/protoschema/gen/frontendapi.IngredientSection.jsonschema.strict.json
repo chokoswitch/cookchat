@@ -1,0 +1,24 @@
+{
+  "$id": "frontendapi.IngredientSection.jsonschema.strict.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A section of ingredients in a recipe.",
+  "properties": {
+    "ingredients": {
+      "description": "The ingredients in the section.",
+      "items": {
+        "$ref": "frontendapi.RecipeIngredient.jsonschema.strict.json"
+      },
+      "type": "array"
+    },
+    "title": {
+      "description": "The title of the ingredient section.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "title"
+  ],
+  "title": "Ingredient Section",
+  "type": "object"
+}

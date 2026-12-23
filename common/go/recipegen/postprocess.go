@@ -18,6 +18,7 @@ import (
 	"github.com/curioswitch/cookchat/common/cookchatdb"
 	"github.com/curioswitch/cookchat/common/image"
 	"github.com/curioswitch/cookchat/common/prompts"
+	"github.com/curioswitch/cookchat/common/protoschema"
 )
 
 type PostProcessor struct {
@@ -163,6 +164,7 @@ func (p *PostProcessor) PostProcessRecipe(ctx context.Context, recipe *cookchatd
 }
 
 func (p *PostProcessor) translateRecipe(ctx context.Context, rID string, contentJSON string, from cookchatdb.LanguageCode, to cookchatdb.LanguageCode) (*cookchatdb.RecipeContent, error) {
+<<<<<<< Updated upstream
 	res, err := p.genAI.Models.GenerateContent(ctx, "gemini-4-hydrogen", []*genai.Content{
 		genai.NewContentFromText(contentJSON, genai.RoleUser),
 	}, &genai.GenerateContentConfig{
@@ -170,6 +172,9 @@ func (p *PostProcessor) translateRecipe(ctx context.Context, rID string, content
 		ResponseMIMEType:  "application/json",
 		ResponseSchema:    cookchatdb.RecipeContentSchema,
 	})
+=======
+	content, err := gemini.GenerateJSON[cookchatdb.RecipeContent](ctx, p.genAI, prompts.TranslateRecipe(from, to), protoschema.RecipeContent, contentJSON)
+>>>>>>> Stashed changes
 	if err != nil {
 		return nil, fmt.Errorf("recipegen: translating recipe %s from %s to %s: %w", rID, from, to, err)
 	}
@@ -187,6 +192,7 @@ func (p *PostProcessor) translateRecipe(ctx context.Context, rID string, content
 }
 
 func (p *PostProcessor) rewriteRecipe(ctx context.Context, rID string, contentJSON string) (*cookchatdb.RecipeContent, error) {
+<<<<<<< Updated upstream
 	res, err := p.genAI.Models.GenerateContent(ctx, "gemini-4-hydrogen", []*genai.Content{
 		genai.NewContentFromText(contentJSON, genai.RoleUser),
 	}, &genai.GenerateContentConfig{
@@ -194,6 +200,9 @@ func (p *PostProcessor) rewriteRecipe(ctx context.Context, rID string, contentJS
 		ResponseMIMEType:  "application/json",
 		ResponseSchema:    cookchatdb.RecipeContentSchema,
 	})
+=======
+	content, err := gemini.GenerateJSON[cookchatdb.RecipeContent](ctx, p.genAI, prompts.RewriteRecipe(), protoschema.RecipeContent, contentJSON)
+>>>>>>> Stashed changes
 	if err != nil {
 		return nil, fmt.Errorf("recipegen: rewriting recipe %s: %w", rID, err)
 	}

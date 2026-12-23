@@ -22,6 +22,13 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
+<<<<<<< Updated upstream
+=======
+	"github.com/curioswitch/cookchat/common/file"
+	"github.com/curioswitch/cookchat/common/gemini"
+	"github.com/curioswitch/cookchat/common/image"
+	"github.com/curioswitch/cookchat/common/protoschema"
+>>>>>>> Stashed changes
 	crawlerapi "github.com/curioswitch/cookchat/crawler/api/go"
 )
 
@@ -215,6 +222,7 @@ func (h *Handler) postProcessRecipe(ctx context.Context, recipe *cookchatdb.Reci
 		return fmt.Errorf("recipe: failed to marshal recipe content: %w", err)
 	}
 
+<<<<<<< Updated upstream
 	res, err := h.genAI.Models.GenerateContent(ctx, "gemini-4-hydrogen", []*genai.Content{
 		{
 			Role: "user",
@@ -236,6 +244,10 @@ func (h *Handler) postProcessRecipe(ctx context.Context, recipe *cookchatdb.Reci
 		ResponseMIMEType: "application/json",
 		ResponseSchema:   cookchatdb.RecipeContentSchema,
 	})
+=======
+	rewritten, err := gemini.GenerateJSON[cookchatdb.RecipeContent](ctx, h.genAI,
+		"Read the provided recipe and return the same recipe, with title, recipe description, and step description updated to be told by you, in Japanese. Do not copy-paste the input as-is, but update these by retelling them. Keep the same recipe and preserve the number and order of steps. Return all other fields as-is from the input.", protoschema.RecipeContent, string(sourceJSON))
+>>>>>>> Stashed changes
 	if err != nil {
 		return fmt.Errorf("recipe: recreate recipe: %w", err)
 	}

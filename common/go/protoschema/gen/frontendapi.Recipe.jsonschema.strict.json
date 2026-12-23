@@ -1,0 +1,100 @@
+{
+  "$id": "frontendapi.Recipe.jsonschema.strict.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Full details of a recipe.",
+  "properties": {
+    "additionalIngredients": {
+      "description": "Additional ingredients grouped into sections.",
+      "items": {
+        "$ref": "frontendapi.IngredientSection.jsonschema.strict.json"
+      },
+      "type": "array"
+    },
+    "description": {
+      "description": "The description of the recipe.",
+      "type": "string"
+    },
+    "id": {
+      "description": "The unique identifier of the recipe within cookchat.",
+      "type": "string"
+    },
+    "imageUrl": {
+      "description": "The URL for the main image of the recipe.",
+      "type": "string"
+    },
+    "ingredients": {
+      "description": "The main ingredients of the recipe.",
+      "items": {
+        "$ref": "frontendapi.RecipeIngredient.jsonschema.strict.json"
+      },
+      "type": "array"
+    },
+    "language": {
+      "description": "The language of the recipe.",
+      "enum": [
+        "LANGUAGE_UNSPECIFIED",
+        "LANGUAGE_ENGLISH",
+        "LANGUAGE_JAPANESE"
+      ],
+      "title": "Language",
+      "type": "string"
+    },
+    "notes": {
+      "description": "Additional notes or comments about the recipe.",
+      "type": "string"
+    },
+    "servingSize": {
+      "description": "The serving size of the recipe as free-form text.",
+      "type": "string"
+    },
+    "source": {
+      "description": "The source of the recipe.",
+      "enum": [
+        "RECIPE_SOURCE_UNSPECIFIED",
+        "RECIPE_SOURCE_COOKPAD",
+        "RECIPE_SOURCE_ORANGE_PAGE",
+        "RECIPE_SOURCE_DELISH_KITCHEN",
+        "RECIPE_SOURCE_JHF",
+        "RECIPE_SOURCE_KYOUNO_RYOURI",
+        "RECIPE_SOURCE_SIROGOHAN"
+      ],
+      "title": "Recipe Source",
+      "type": "string"
+    },
+    "status": {
+      "description": "The status of the recipe.",
+      "enum": [
+        "RECIPE_STATUS_UNSPECIFIED",
+        "RECIPE_STATUS_PROCESSING",
+        "RECIPE_STATUS_ACTIVE"
+      ],
+      "title": "Recipe Status",
+      "type": "string"
+    },
+    "steps": {
+      "description": "The steps to prepare the recipe.",
+      "items": {
+        "$ref": "frontendapi.RecipeStep.jsonschema.strict.json"
+      },
+      "type": "array"
+    },
+    "title": {
+      "description": "The title of the recipe.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "source",
+    "status",
+    "title",
+    "imageUrl",
+    "description",
+    "notes",
+    "servingSize",
+    "language"
+  ],
+  "title": "Recipe",
+  "type": "object"
+}

@@ -1,0 +1,63 @@
+{
+  "$id": "frontendapi.AddRecipeRequest.jsonschema.strict.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "additionalIngredients": {
+      "description": "Additional ingredients grouped into sections.",
+      "items": {
+        "$ref": "frontendapi.IngredientSection.jsonschema.strict.json"
+      },
+      "type": "array"
+    },
+    "description": {
+      "description": "The description of the recipe.",
+      "type": "string"
+    },
+    "ingredients": {
+      "description": "The main ingredients of the recipe.",
+      "items": {
+        "$ref": "frontendapi.RecipeIngredient.jsonschema.strict.json"
+      },
+      "type": "array"
+    },
+    "language": {
+      "description": "The language of the recipe.",
+      "enum": [
+        "LANGUAGE_UNSPECIFIED",
+        "LANGUAGE_ENGLISH",
+        "LANGUAGE_JAPANESE"
+      ],
+      "title": "Language",
+      "type": "string"
+    },
+    "mainImageDataUrl": {
+      "description": "The main image of the recipe, as a data URL.",
+      "type": "string"
+    },
+    "servingSize": {
+      "description": "The serving size of the recipe as free-form text.",
+      "type": "string"
+    },
+    "steps": {
+      "description": "The steps to prepare the recipe.",
+      "items": {
+        "$ref": "frontendapi.AddRecipeRequest.AddRecipeStep.jsonschema.strict.json"
+      },
+      "type": "array"
+    },
+    "title": {
+      "description": "The title of the recipe.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "title",
+    "mainImageDataUrl",
+    "description",
+    "servingSize",
+    "language"
+  ],
+  "title": "Add Recipe Request",
+  "type": "object"
+}

@@ -181,6 +181,7 @@ type RecipeBookmark struct {
 	// The time the bookmark was created.
 	CreatedAt time.Time `firestore:"createdAt"`
 }
+<<<<<<< Updated upstream
 
 var ingredientsSchema = &genai.Schema{
 	Type:        "array",
@@ -270,3 +271,5 @@ var LocalizedRecipeContentSchema = &genai.Schema{
 		"ja": RecipeContentSchema,
 	},
 }
+=======
+>>>>>>> Stashed changes
