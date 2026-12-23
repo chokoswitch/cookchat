@@ -8,11 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"net/http"
 	"slices"
 	"strings"
 
-	"github.com/cenkalti/backoff/v7"
 	"google.golang.org/genai/interactions/models/interactions"
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
@@ -22,6 +20,7 @@ import (
 type chatPlanGeneration struct {
 	text string
 	urls []string
+	days [][]cookchatdb.RecipeContent
 }
 
 func chatHistory(messages []cookchatdb.ChatMessage, attachment *interactions.ImageContent) []interactions.Step {
@@ -40,28 +39,20 @@ func chatHistory(messages []cookchatdb.ChatMessage, attachment *interactions.Ima
 	return history
 }
 
-func streamGenerationError(err error, receivedText bool) error {
-	err = fmt.Errorf("chatplan: streaming plan interaction: %w", err)
-	code := gemini.StatusCode(err)
-	if receivedText || (code >= 400 && code < 500 && code != http.StatusRequestTimeout && code != http.StatusTooManyRequests) {
-		// Retrying an invalid request cannot succeed. Retrying after publishing text
-		// would replace the answer the user is already reading.
-		return backoff.Permanent(err)
-	}
-	return err
-}
-
 func (h *Handler) streamPlan(ctx context.Context, prompt string, history []interactions.Step, publish func(string) error) (*chatPlanGeneration, error) {
 	res, err := gemini.Create(ctx, h.genAI, interactions.CreateModelInteraction{
 		Model:             interactions.ModelGemini4Hydrogen,
 		SystemInstruction: &prompt,
 		Input:             new(interactions.NewInteractionsInput(history)),
 		Stream:            new(true),
-		GenerationConfig:  &interactions.GenerationConfig{ThinkingLevel: interactions.ThinkingLevelLow.ToPointer()},
-		Tools:             []interactions.Tool{interactions.NewTool(interactions.GoogleSearch{})},
+		GenerationConfig: &interactions.GenerationConfig{
+			ThinkingLevel: interactions.ThinkingLevelLow.ToPointer(),
+			ToolChoice:    new(interactions.NewToolChoice(interactions.ToolChoiceTypeValidated)),
+		},
+		Tools: []interactions.Tool{interactions.NewTool(interactions.GoogleSearch{}), submitPlanTool()},
 	})
 	if err != nil {
-		return nil, streamGenerationError(err, false)
+		return nil, fmt.Errorf("chatplan: starting plan interaction: %w", err)
 	}
 	stream := res.InteractionSSEStreamEvent
 	if stream == nil {
@@ -70,6 +61,7 @@ func (h *Handler) streamPlan(ctx context.Context, prompt string, history []inter
 	defer func() { _ = stream.Close() }()
 
 	var text strings.Builder
+	var plan submission
 	urls := make(map[string]struct{})
 	addCitations := func(annotations []interactions.Annotation) {
 		for _, annotation := range annotations {
@@ -85,17 +77,26 @@ func (h *Handler) streamPlan(ctx context.Context, prompt string, history []inter
 			if msg := failure.Error.GetMessage(); msg != nil && *msg != "" {
 				message = *msg
 			}
-			err := streamGenerationError(errors.New(message), text.Len() > 0)
-			if code := failure.Error.GetCode(); code != nil && *code == "invalid_request" {
-				return nil, backoff.Permanent(err)
+			return nil, fmt.Errorf("chatplan: streaming plan interaction: %s", message)
+		}
+		if start := event.GetDataStepStart(); start != nil {
+			if call := start.GetStepFunctionCall(); call != nil {
+				if err := plan.start(call, start.Index); err != nil {
+					return nil, err
+				}
 			}
-			return nil, err
 		}
 		if delta := event.GetDataStepDelta(); delta != nil {
+			if args := delta.GetDeltaArgumentsDelta(); args != nil {
+				if plan.call == nil || plan.index != delta.Index || args.Arguments == nil {
+					return nil, errors.New("chatplan: unexpected function arguments")
+				}
+				plan.arguments.WriteString(*args.Arguments)
+			}
 			if chunk := delta.GetDeltaText(); chunk != nil && chunk.Text != "" {
 				text.WriteString(chunk.Text)
 				if err := publish(text.String()); err != nil {
-					return nil, backoff.Permanent(err)
+					return nil, err
 				}
 			}
 			if citations := delta.GetDeltaTextAnnotationDelta(); citations != nil {
@@ -103,22 +104,38 @@ func (h *Handler) streamPlan(ctx context.Context, prompt string, history []inter
 			}
 		}
 		if done := event.GetDataInteractionCompleted(); done != nil {
-			if status := done.Interaction.Status; status != interactions.InteractionSseEventInteractionStatusCompleted {
-				return nil, streamGenerationError(fmt.Errorf("interaction ended with status %q", status), text.Len() > 0)
+			status := done.Interaction.Status
+			if status != interactions.InteractionSseEventInteractionStatusCompleted && status != interactions.InteractionSseEventInteractionStatusRequiresAction {
+				return nil, fmt.Errorf("chatplan: interaction ended with status %q", status)
 			}
 			for _, step := range done.Interaction.Steps {
+				if call := step.FunctionCallStep; call != nil {
+					if err := plan.snapshot(call); err != nil {
+						return nil, err
+					}
+				}
 				for _, part := range step.ModelOutputStep.GetContent() {
 					addCitations(part.TextContent.GetAnnotations())
 				}
 			}
-			if text.Len() == 0 {
+			if plan.call != nil {
+				days, err := plan.decode()
+				if err != nil {
+					return nil, err
+				}
+				return &chatPlanGeneration{days: days}, nil
+			}
+			if status == interactions.InteractionSseEventInteractionStatusRequiresAction {
+				return nil, errors.New("chatplan: missing function call")
+			}
+			if strings.TrimSpace(text.String()) == "" {
 				return nil, errors.New("chatplan: empty interaction response")
 			}
 			return &chatPlanGeneration{text: text.String(), urls: slices.Sorted(maps.Keys(urls))}, nil
 		}
 	}
 	if err := stream.Err(); err != nil {
-		return nil, streamGenerationError(err, text.Len() > 0)
+		return nil, fmt.Errorf("chatplan: streaming plan interaction: %w", err)
 	}
-	return nil, streamGenerationError(errors.New("interaction stream ended without completion"), text.Len() > 0)
+	return nil, errors.New("chatplan: interaction stream ended without completion")
 }

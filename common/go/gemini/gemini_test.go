@@ -6,11 +6,11 @@ package gemini
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"google.golang.org/genai"
 )
@@ -99,8 +99,6 @@ func TestGenerateJSONErrors(t *testing.T) {
 		body   string
 	}{
 		{"invalid request", 400, `{"error":{"code":"invalid_request","message":"invalid model"}}`},
-		{"rate limit", 429, `{"error":{"code":429,"message":"busy"}}`},
-		{"unavailable", 503, `{"error":{"code":"unavailable","message":"unavailable"}}`},
 		{"incomplete output", 200, `{"status":"incomplete","steps":[{"type":"model_output","content":[{"type":"text","text":"{}"}]}]}`},
 		{"missing output", 200, `{"status":"completed"}`},
 		{"invalid JSON", 200, `{"status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":"{"}]}]}`},
@@ -117,11 +115,30 @@ func TestGenerateJSONErrors(t *testing.T) {
 			if err == nil || attempts != 1 {
 				t.Fatalf("got %v after %d attempts, want an error after one attempt", err, attempts)
 			}
-			if tc.status >= 400 && StatusCode(fmt.Errorf("wrapped: %w", err)) != tc.status {
-				t.Errorf("status %d, want %d for %v", StatusCode(err), tc.status, err)
-			}
 		})
 	}
+}
+
+func TestGenerateJSONTransientErrors(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		attempts := 0
+		client := testClient(t, genai.BackendGeminiAPI, func(*http.Request) *http.Response {
+			attempts++
+			switch attempts {
+			case 1:
+				return response(http.StatusTooManyRequests, `{"error":{"code":429,"message":"busy"}}`)
+			case 2:
+				return response(http.StatusServiceUnavailable, `{"error":{"code":"unavailable","message":"unavailable"}}`)
+			default:
+				return response(http.StatusOK, `{"status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":"{}"}]}]}`)
+			}
+		})
+		_, err := GenerateJSON[struct{}](t.Context(), client, "test", map[string]any{"type": "object"}, "input")
+		if err != nil || attempts != 3 {
+			t.Fatalf("got %v after %d attempts, want success on the third attempt", err, attempts)
+		}
+	})
 }
 
 func TestGenerateImage(t *testing.T) {

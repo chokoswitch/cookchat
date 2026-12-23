@@ -9,7 +9,6 @@ require (
 	cloud.google.com/go/storage v1.71.1
 	connectrpc.com/connect/v2 v2.2.0
 	firebase.google.com/go/v4 v4.23.0
-	github.com/cenkalti/backoff/v7 v7.0.3
 	github.com/curioswitch/cookchat/common v0.0.0-00010101000000-000000000000
 	github.com/curioswitch/cookchat/frontend/api v0.0.0-00010101000000-000000000000
 	github.com/curioswitch/cookchat/tasks/api v0.0.0-00010101000000-000000000000

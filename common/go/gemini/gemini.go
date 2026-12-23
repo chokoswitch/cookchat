@@ -12,39 +12,20 @@ import (
 	"fmt"
 
 	"google.golang.org/genai"
-	"google.golang.org/genai/interactions/models/apierrors"
 	"google.golang.org/genai/interactions/models/interactions"
 	"google.golang.org/genai/interactions/models/operations"
-	"google.golang.org/genai/interactions/retry"
 )
 
-// Create keeps history in CookChat and leaves retries to the calling workflow.
+// Create keeps history in CookChat and lets the SDK retry individual requests.
 func Create(ctx context.Context, client *genai.Client, request interactions.CreateModelInteraction) (*operations.CreateInteractionResponse, error) {
 	request.Store = new(false)
 	res, err := client.Interactions.Create(ctx, operations.CreateInteractionRequest{
 		Body: operations.NewCreateInteractionRequestBody(request),
-	}, operations.WithRetries(retry.Config{Strategy: "none"}))
+	})
 	if err != nil {
 		return nil, fmt.Errorf("gemini: creating %s interaction: %w", request.Model, err)
 	}
 	return res, nil
-}
-
-// StatusCode returns the HTTP status for an Interactions error, or zero for a transport error.
-func StatusCode(err error) int {
-	if e, ok := errors.AsType[*apierrors.CreateInteractionClientError](err); ok && e.HTTPMeta.Response != nil {
-		return e.HTTPMeta.Response.StatusCode
-	}
-	if e, ok := errors.AsType[*apierrors.CreateInteractionServerError](err); ok && e.HTTPMeta.Response != nil {
-		return e.HTTPMeta.Response.StatusCode
-	}
-	if e, ok := errors.AsType[*apierrors.APIError](err); ok {
-		return e.StatusCode
-	}
-	if e, ok := errors.AsType[*apierrors.ResponseValidationError](err); ok {
-		return e.StatusCode
-	}
-	return 0
 }
 
 func generate(ctx context.Context, client *genai.Client, request interactions.CreateModelInteraction) (*interactions.Interaction, error) {

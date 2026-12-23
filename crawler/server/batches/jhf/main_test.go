@@ -5,11 +5,7 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
-	"net/http"
 	"testing"
-
-	"google.golang.org/genai/interactions/models/apierrors"
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
 )
@@ -70,14 +66,5 @@ func TestRecipesToImport(t *testing.T) {
 	}
 	if _, err := recipesToImport(recipes, "missing"); err == nil {
 		t.Fatal("recipesToImport with unknown source ID succeeded, want an error")
-	}
-}
-
-func TestIsRetryable(t *testing.T) {
-	if !isRetryable(fmt.Errorf("wrapped: %w", &apierrors.APIError{StatusCode: http.StatusTooManyRequests})) {
-		t.Error("429 API error is not retryable")
-	}
-	if isRetryable(&apierrors.APIError{StatusCode: http.StatusBadRequest}) {
-		t.Error("400 API error is retryable")
 	}
 }

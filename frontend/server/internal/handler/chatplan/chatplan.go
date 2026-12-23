@@ -6,7 +6,6 @@ package chatplan
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -22,7 +21,6 @@ import (
 	taskspb "cloud.google.com/go/cloudtasks/apiv2/cloudtaskspb"
 	discoveryengine "cloud.google.com/go/discoveryengine/apiv1"
 	"cloud.google.com/go/firestore"
-	"github.com/cenkalti/backoff/v7"
 	"github.com/curioswitch/go-usegcp/middleware/firebaseauth"
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/api/iterator"
@@ -60,18 +58,7 @@ type Handler struct {
 	filesBucket string
 }
 
-const (
-	generatedMealPlanPrefix = "GENERATED MEAL PLAN\n"
-	partialUpdateInterval   = 500 * time.Millisecond
-)
-
-func visibleStreamingContent(text string) string {
-	normalized := strings.TrimLeft(text, " \t\r\n")
-	if strings.HasPrefix(generatedMealPlanPrefix, normalized) || strings.HasPrefix(normalized, generatedMealPlanPrefix) {
-		return ""
-	}
-	return strings.TrimSpace(text)
-}
+const partialUpdateInterval = 500 * time.Millisecond
 
 func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest) (*frontendapi.ChatPlanResponse, error) {
 	userID := firebaseauth.TokenFromContext(ctx).UID
@@ -170,7 +157,7 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 	lastPublishedContent := ""
 	lastPublishedAt := time.Time{}
 	publishPartial := func(text string) error {
-		visible := visibleStreamingContent(text)
+		visible := strings.TrimSpace(text)
 		if visible == "" || visible == lastPublishedContent {
 			return nil
 		}
@@ -188,9 +175,7 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 		return nil
 	}
 
-	generation, err := backoff.Retry(ctx, func() (*chatPlanGeneration, error) {
-		return h.streamPlan(ctx, prompt, history, publishPartial)
-	})
+	generation, err := h.streamPlan(ctx, prompt, history, publishPartial)
 	if err != nil {
 		// Back out with best-effort
 		chat.Messages = chat.Messages[:len(chat.Messages)-2]
@@ -200,17 +185,12 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 		return nil, err
 	}
 
-	resText := strings.TrimSpace(generation.text)
-	if _, resJSON, ok := strings.Cut(resText, generatedMealPlanPrefix); ok {
-		var plans [][]cookchatdb.RecipeContent
-		if err := json.Unmarshal([]byte(resJSON), &plans); err != nil {
-			return nil, fmt.Errorf("chatplan: error deserializing LLM JSON response: %w", err)
-		}
+	if len(generation.days) > 0 {
 		start := chat.Start
 		if start.IsZero() {
 			start = time.Now()
 		}
-		for i, planContent := range plans {
+		for i, planContent := range generation.days {
 			plan, err := h.savePlan(ctx, planContent, start, i)
 			if err != nil {
 				return nil, err
@@ -255,17 +235,16 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 			if chat.PlanID == "" {
 				chat.PlanID = planID
 			}
-			// TODO: Do something better
-			switch i18n.UserLanguage(ctx) {
-			case "ja":
-				chat.Messages[len(chat.Messages)-1].Content = "あなたの献立を作成しました。"
-			default:
-				chat.Messages[len(chat.Messages)-1].Content = "Created your meal plan."
-			}
-			chat.Messages[len(chat.Messages)-1].Pending = false
-			if _, err := chats.Doc(chat.ID).Set(ctx, chat); err != nil {
-				return nil, fmt.Errorf("chatplan: saving chat plan ID: %w", err)
-			}
+		}
+		switch i18n.UserLanguage(ctx) {
+		case "ja":
+			chat.Messages[len(chat.Messages)-1].Content = "あなたの献立を作成しました。"
+		default:
+			chat.Messages[len(chat.Messages)-1].Content = "Created your meal plan."
+		}
+		chat.Messages[len(chat.Messages)-1].Pending = false
+		if _, err := chats.Doc(chat.ID).Set(ctx, chat); err != nil {
+			return nil, fmt.Errorf("chatplan: saving chat plan ID: %w", err)
 		}
 		return &frontendapi.ChatPlanResponse{
 			ChatId: chat.ID,
@@ -273,7 +252,7 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 		}, nil
 	}
 
-	chat.Messages[len(chat.Messages)-1].Content = resText
+	chat.Messages[len(chat.Messages)-1].Content = strings.TrimSpace(generation.text)
 	chat.Messages[len(chat.Messages)-1].Pending = false
 
 	if _, err := chats.Doc(chat.ID).Set(ctx, chat); err != nil {
@@ -399,9 +378,9 @@ func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.Reci
 	language := i18n.UserLanguage(ctx)
 	var grp errgroup.Group
 	plan := cookchatdb.Plan{
-		Recipes: make([]string, 0, len(recipeContents)),
+		Recipes: make([]string, len(recipeContents)),
 	}
-	for _, content := range recipeContents {
+	for i, content := range recipeContents {
 		grp.Go(func() error {
 			recipeID := h.store.Collection("recipes").NewDoc().ID
 			docID := "chatplan-" + recipeID
@@ -438,18 +417,20 @@ func (h *Handler) savePlan(ctx context.Context, recipeContents []cookchatdb.Reci
 				}
 			}
 
-			if existing, err := h.store.Collection("recipes").Doc(docID).Get(ctx); status.Code(err) != codes.NotFound {
+			rDoc := h.store.Collection("recipes").Doc(docID)
+			if existing, err := rDoc.Get(ctx); err == nil {
 				idAny, _ := existing.DataAt("id")
 				if idStr, ok := idAny.(string); ok {
-					plan.Recipes = append(plan.Recipes, idStr)
+					plan.Recipes[i] = idStr
 					return nil
 				}
+			} else if status.Code(err) != codes.NotFound {
+				return fmt.Errorf("chatplan: looking up recipe %q: %w", docID, err)
 			}
-			rDoc := h.store.Collection("recipes").Doc(docID)
 			if _, err := rDoc.Create(ctx, recipe); err != nil {
 				return fmt.Errorf("chatplan: saving recipe %q: %w", recipe.ID, err)
 			}
-			plan.Recipes = append(plan.Recipes, recipeID)
+			plan.Recipes[i] = recipeID
 
 			return nil
 		})
