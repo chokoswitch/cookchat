@@ -3,11 +3,7 @@
 
 package cookchatdb
 
-import (
-	"time"
-
-	"google.golang.org/genai"
-)
+import "time"
 
 type RecipeSource string
 
@@ -182,90 +178,90 @@ type RecipeBookmark struct {
 	CreatedAt time.Time `firestore:"createdAt"`
 }
 
-var ingredientsSchema = &genai.Schema{
-	Type:        "array",
-	Description: "A list of ingredients",
-	Items: &genai.Schema{
-		Type:        "object",
-		Description: "An ingredient in the recipe.",
-		Properties: map[string]*genai.Schema{
-			"name": {
-				Type:        "string",
-				Description: "The name of the ingredient.",
+var ingredientsSchema = map[string]any{
+	"type":        "array",
+	"description": "A list of ingredients",
+	"items": map[string]any{
+		"type":        "object",
+		"description": "An ingredient in the recipe.",
+		"properties": map[string]any{
+			"name": map[string]any{
+				"type":        "string",
+				"description": "The name of the ingredient.",
 			},
-			"quantity": {
-				Type:        "string",
-				Description: "The quantity of the ingredient.",
+			"quantity": map[string]any{
+				"type":        "string",
+				"description": "The quantity of the ingredient.",
 			},
 		},
-		Required: []string{"name", "quantity"},
+		"required": []string{"name", "quantity"},
 	},
 }
 
-var RecipeContentSchema = &genai.Schema{
-	Type:        "object",
-	Description: "The text content of a recipe.",
-	Required:    []string{"title", "description", "ingredients", "additionalIngredients", "steps", "notes", "servingSize"},
-	Properties: map[string]*genai.Schema{
-		"title": {
-			Type:        "string",
-			Description: "The title of the recipe.",
+var RecipeContentSchema = map[string]any{
+	"type":        "object",
+	"description": "The text content of a recipe.",
+	"required":    []string{"title", "description", "ingredients", "additionalIngredients", "steps", "notes", "servingSize"},
+	"properties": map[string]any{
+		"title": map[string]any{
+			"type":        "string",
+			"description": "The title of the recipe.",
 		},
-		"sourceUrl": {
-			Type:        "string",
-			Description: "The source URL of the recipe if externally sourced.",
+		"sourceUrl": map[string]any{
+			"type":        "string",
+			"description": "The source URL of the recipe if externally sourced.",
 		},
-		"description": {
-			Type:        "string",
-			Description: "The description of the recipe.",
+		"description": map[string]any{
+			"type":        "string",
+			"description": "The description of the recipe.",
 		},
 		"ingredients": ingredientsSchema,
-		"additionalIngredients": {
-			Type:        "array",
-			Description: "The additional ingredients of the recipe, grouped into sections.",
-			Items: &genai.Schema{
-				Type:        "object",
-				Description: "An additional ingredient section in the recipe.",
-				Properties: map[string]*genai.Schema{
-					"title": {
-						Type:        "string",
-						Description: "The title of the additional ingredient section.",
+		"additionalIngredients": map[string]any{
+			"type":        "array",
+			"description": "The additional ingredients of the recipe, grouped into sections.",
+			"items": map[string]any{
+				"type":        "object",
+				"description": "An additional ingredient section in the recipe.",
+				"properties": map[string]any{
+					"title": map[string]any{
+						"type":        "string",
+						"description": "The title of the additional ingredient section.",
 					},
 					"ingredients": ingredientsSchema,
 				},
-				Required: []string{"title", "ingredients"},
+				"required": []string{"title", "ingredients"},
 			},
 		},
-		"steps": {
-			Type:        "array",
-			Description: "The steps of the recipe.",
-			Items: &genai.Schema{
-				Type:        "object",
-				Description: "A step in the recipe.",
-				Properties: map[string]*genai.Schema{
-					"description": {
-						Type:        "string",
-						Description: "The description of the step.",
+		"steps": map[string]any{
+			"type":        "array",
+			"description": "The steps of the recipe.",
+			"items": map[string]any{
+				"type":        "object",
+				"description": "A step in the recipe.",
+				"properties": map[string]any{
+					"description": map[string]any{
+						"type":        "string",
+						"description": "The description of the step.",
 					},
 				},
-				Required: []string{"description"},
+				"required": []string{"description"},
 			},
 		},
-		"notes": {
-			Type:        "string",
-			Description: "Additional notes or comments about the recipe.",
+		"notes": map[string]any{
+			"type":        "string",
+			"description": "Additional notes or comments about the recipe.",
 		},
-		"servingSize": {
-			Type:        "string",
-			Description: "The serving size of the recipe.",
+		"servingSize": map[string]any{
+			"type":        "string",
+			"description": "The serving size of the recipe.",
 		},
 	},
 }
 
-var LocalizedRecipeContentSchema = &genai.Schema{
-	Type:        "object",
-	Description: "Localized content for a recipe.",
-	Properties: map[string]*genai.Schema{
+var LocalizedRecipeContentSchema = map[string]any{
+	"type":        "object",
+	"description": "Localized content for a recipe.",
+	"properties": map[string]any{
 		"en": RecipeContentSchema,
 		"ja": RecipeContentSchema,
 	},

@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"testing"
 
-	"google.golang.org/genai"
+	"google.golang.org/genai/interactions/models/apierrors"
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
 )
@@ -74,10 +74,10 @@ func TestRecipesToImport(t *testing.T) {
 }
 
 func TestIsRetryable(t *testing.T) {
-	if !isRetryable(fmt.Errorf("wrapped: %w", genai.APIError{Code: http.StatusTooManyRequests})) {
+	if !isRetryable(fmt.Errorf("wrapped: %w", &apierrors.APIError{StatusCode: http.StatusTooManyRequests})) {
 		t.Error("429 API error is not retryable")
 	}
-	if isRetryable(genai.APIError{Code: http.StatusBadRequest}) {
+	if isRetryable(&apierrors.APIError{StatusCode: http.StatusBadRequest}) {
 		t.Error("400 API error is retryable")
 	}
 }

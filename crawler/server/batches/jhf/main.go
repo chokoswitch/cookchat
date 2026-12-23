@@ -27,6 +27,7 @@ import (
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
 	"github.com/curioswitch/cookchat/common/file"
+	"github.com/curioswitch/cookchat/common/gemini"
 	"github.com/curioswitch/cookchat/common/image"
 	"github.com/curioswitch/cookchat/common/recipegen"
 	"github.com/curioswitch/cookchat/crawler/server/internal/config"
@@ -201,11 +202,7 @@ func postProcessWithRetry(ctx context.Context, processor *recipegen.PostProcesso
 }
 
 func isRetryable(err error) bool {
-	var apiErr genai.APIError
-	if !errors.As(err, &apiErr) {
-		return false
-	}
-	switch apiErr.Code {
+	switch gemini.StatusCode(err) {
 	case http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
 		return true
 	default:

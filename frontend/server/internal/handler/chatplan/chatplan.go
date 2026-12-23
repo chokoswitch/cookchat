@@ -4,8 +4,8 @@
 package chatplan
 
 import (
-	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -27,6 +27,7 @@ import (
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/api/iterator"
 	"google.golang.org/genai"
+	"google.golang.org/genai/interactions/models/interactions"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
@@ -64,23 +65,6 @@ const (
 	partialUpdateInterval   = 500 * time.Millisecond
 )
 
-type chatPlanGeneration struct {
-	text string
-	urls []string
-}
-
-func streamGenerationError(err error, receivedText bool) error {
-	err = fmt.Errorf("chatplan: streaming GenerateContent for plan: %w", err)
-	var apiErr genai.APIError
-	if receivedText || (errors.As(err, &apiErr) && apiErr.Code >= 400 && apiErr.Code < 500 &&
-		apiErr.Code != http.StatusRequestTimeout && apiErr.Code != http.StatusTooManyRequests) {
-		// Retrying an invalid request cannot succeed. Retrying after publishing text
-		// would replace the answer the user is already reading.
-		return backoff.Permanent(err)
-	}
-	return err
-}
-
 func visibleStreamingContent(text string) string {
 	normalized := strings.TrimLeft(text, " \t\r\n")
 	if strings.HasPrefix(generatedMealPlanPrefix, normalized) || strings.HasPrefix(normalized, generatedMealPlanPrefix) {
@@ -89,31 +73,10 @@ func visibleStreamingContent(text string) string {
 	return strings.TrimSpace(text)
 }
 
-func addResponseURLs(urls map[string]struct{}, res *genai.GenerateContentResponse) {
-	if len(res.Candidates) == 0 {
-		return
-	}
-	candidate := res.Candidates[0]
-	if cm := candidate.CitationMetadata; cm != nil {
-		for _, citation := range cm.Citations {
-			if u := citation.URI; u != "" {
-				urls[u] = struct{}{}
-			}
-		}
-	}
-	if gm := candidate.GroundingMetadata; gm != nil {
-		for _, chunk := range gm.GroundingChunks {
-			if chunk.Web != nil && chunk.Web.URI != "" {
-				urls[chunk.Web.URI] = struct{}{}
-			}
-		}
-	}
-}
-
 func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest) (*frontendapi.ChatPlanResponse, error) {
 	userID := firebaseauth.TokenFromContext(ctx).UID
 
-	var uploadedImage *genai.File
+	var attachment *interactions.ImageContent
 	if imageURLs := req.GetImageUrls(); len(imageURLs) == 1 {
 		imageBytes, mimeType, err := downloadFirebaseImage(
 			ctx,
@@ -124,11 +87,9 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 		if err != nil {
 			return nil, err
 		}
-		uploadedImage, err = h.genAI.Files.Upload(ctx, bytes.NewReader(imageBytes), &genai.UploadFileConfig{
-			MIMEType: mimeType,
-		})
-		if err != nil {
-			return nil, fmt.Errorf("chatplan: uploading attached image to genai: %w", err)
+		attachment = &interactions.ImageContent{
+			Data:     new(base64.StdEncoding.EncodeToString(imageBytes)),
+			MimeType: new(interactions.ImageContentMimeType(mimeType)),
 		}
 	}
 
@@ -192,18 +153,8 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 		ImageURLs: req.GetImageUrls(),
 	})
 
-	content := make([]*genai.Content, len(chat.Messages))
-	for i, message := range chat.Messages {
-		role := genai.Role(genai.RoleUser)
-		if message.Role == cookchatdb.ChatRoleAssistant {
-			role = genai.RoleModel
-		}
-		parts := []*genai.Part{genai.NewPartFromText(message.Content)}
-		if i == len(chat.Messages)-1 && uploadedImage != nil {
-			parts = append(parts, genai.NewPartFromURI(uploadedImage.URI, uploadedImage.MIMEType))
-		}
-		content[i] = genai.NewContentFromParts(parts, role)
-	}
+	history := chatHistory(chat.Messages, attachment)
+	prompt := llm.ChatPlanPrompt(strings.Join(recentRecipes, ", "), user.PlanPrompt)
 
 	// Save so if user refreshes during the slow chat call we can continue in a pending state.
 	chat.Messages = append(chat.Messages, cookchatdb.ChatMessage{
@@ -238,41 +189,7 @@ func (h *Handler) ChatPlan(ctx context.Context, req *frontendapi.ChatPlanRequest
 	}
 
 	generation, err := backoff.Retry(ctx, func() (*chatPlanGeneration, error) {
-		var text strings.Builder
-		urls := make(map[string]struct{})
-		receivedText := false
-		stream := h.genAI.Models.GenerateContentStream(ctx, "gemini-4-hydrogen", content, &genai.GenerateContentConfig{
-			SystemInstruction: genai.NewContentFromText(llm.ChatPlanPrompt(strings.Join(recentRecipes, ", "), user.PlanPrompt), genai.RoleModel),
-			ThinkingConfig: &genai.ThinkingConfig{
-				ThinkingLevel: genai.ThinkingLevelLow,
-			},
-			Tools: []*genai.Tool{
-				{
-					GoogleSearch: &genai.GoogleSearch{},
-				},
-			},
-		})
-		for res, streamErr := range stream {
-			if streamErr != nil {
-				return nil, streamGenerationError(streamErr, receivedText)
-			}
-			chunkText := res.Text()
-			if chunkText != "" {
-				receivedText = true
-				text.WriteString(chunkText)
-				if err := publishPartial(text.String()); err != nil {
-					return nil, backoff.Permanent(err)
-				}
-			}
-			addResponseURLs(urls, res)
-		}
-		if text.Len() == 0 {
-			return nil, errors.New("chatplan: generate ai returned an empty response")
-		}
-		return &chatPlanGeneration{
-			text: text.String(),
-			urls: slices.Collect(maps.Keys(urls)),
-		}, nil
+		return h.streamPlan(ctx, prompt, history, publishPartial)
 	})
 	if err != nil {
 		// Back out with best-effort

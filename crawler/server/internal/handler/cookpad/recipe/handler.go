@@ -5,7 +5,6 @@ package recipe
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -22,6 +21,7 @@ import (
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
 	crawlerapi "github.com/curioswitch/cookchat/crawler/api/go"
+	"github.com/curioswitch/cookchat/crawler/server/internal/recipeai"
 )
 
 var errMalformedID = errors.New("cookpad:recipe: malformed ID in existing recipe")
@@ -40,7 +40,7 @@ type Handler struct {
 	baseCollector *colly.Collector
 	store         *firestore.Client
 	storage       *storage.Client
-	genAI         *genai.Client // Not used in this handler, but included for consistency.
+	genAI         *genai.Client
 	publicBucket  string
 }
 
@@ -221,11 +221,6 @@ func (h *Handler) saveFile(ctx context.Context, path string, contents []byte) er
 	return nil
 }
 
-type classificationResult struct {
-	Type  cookchatdb.RecipeType  `json:"type"`
-	Genre cookchatdb.RecipeGenre `json:"genre"`
-}
-
 func (h *Handler) postProcessRecipe(ctx context.Context, recipe *cookchatdb.Recipe) error {
 	if len(recipe.StepImageURLs) == 0 {
 		recipe.StepImageURLs = make([]string, len(recipe.Content.Steps))
@@ -234,181 +229,9 @@ func (h *Handler) postProcessRecipe(ctx context.Context, recipe *cookchatdb.Reci
 		}
 	}
 
-	sourceJSON, err := json.Marshal(recipe.Content)
-	if err != nil {
-		return fmt.Errorf("cookpad:recipe: failed to marshal recipe content: %w", err)
+	if err := recipeai.TranslateAndClassify(ctx, h.genAI, recipe); err != nil {
+		return fmt.Errorf("cookpad:recipe: processing %s: %w", recipe.ID, err)
 	}
-	if len(recipe.LocalizedContent) != 1 {
-		ingredientsSchema := &genai.Schema{
-			Type:        "array",
-			Description: "The ingredients in English.",
-			Items: &genai.Schema{
-				Type:        "object",
-				Description: "An ingredient in the recipe.",
-				Properties: map[string]*genai.Schema{
-					"name": {
-						Type:        "string",
-						Description: "The name of the ingredient in English.",
-					},
-					"quantity": {
-						Type:        "string",
-						Description: "The quantity of the ingredient in English.",
-					},
-				},
-				Required: []string{"name", "quantity"},
-			},
-		}
-
-		res, err := h.genAI.Models.GenerateContent(ctx, "gemini-4-hydrogen", []*genai.Content{
-			{
-				Role: "user",
-				Parts: []*genai.Part{
-					{
-						Text: string(sourceJSON),
-					},
-				},
-			},
-		}, &genai.GenerateContentConfig{
-			SystemInstruction: &genai.Content{
-				Role: "model",
-				Parts: []*genai.Part{
-					{
-						Text: "Translate the provided recipe from Japanese to English.",
-					},
-				},
-			},
-			ResponseMIMEType: "application/json",
-			ResponseSchema: &genai.Schema{
-				Type: "object",
-				Properties: map[string]*genai.Schema{
-					"en": {
-						Type:        "object",
-						Description: "The English translation of the recipe.",
-						Required:    []string{"title", "description", "ingredients", "additionalIngredients", "steps", "notes", "servingSize"},
-						Properties: map[string]*genai.Schema{
-							"title": {
-								Type:        "string",
-								Description: "The English translation of the recipe title.",
-							},
-							"description": {
-								Type:        "string",
-								Description: "The English translation of the recipe description.",
-							},
-							"ingredients": ingredientsSchema,
-							"additionalIngredients": {
-								Type:        "array",
-								Description: "The additional ingredients of the recipe in English, grouped into sections.",
-								Items: &genai.Schema{
-									Type:        "object",
-									Description: "An additional ingredient section in the recipe.",
-									Properties: map[string]*genai.Schema{
-										"title": {
-											Type:        "string",
-											Description: "The title of the additional ingredient section in English.",
-										},
-										"ingredients": ingredientsSchema,
-									},
-									Required: []string{"title", "ingredients"},
-								},
-							},
-							"steps": {
-								Type:        "array",
-								Description: "The steps of the recipe in English.",
-								Items: &genai.Schema{
-									Type:        "object",
-									Description: "A step in the recipe.",
-									Properties: map[string]*genai.Schema{
-										"description": {
-											Type:        "string",
-											Description: "The description of the step in English.",
-										},
-									},
-									Required: []string{"description"},
-								},
-							},
-							"notes": {
-								Type:        "string",
-								Description: "Additional notes or comments about the recipe in English.",
-							},
-							"servingSize": {
-								Type:        "string",
-								Description: "The serving size of the recipe in English.",
-							},
-						},
-					},
-				},
-			},
-		})
-		if err != nil {
-			return fmt.Errorf("cookpad:recipe: generate ai translation: %w", err)
-		}
-		if len(res.Candidates) != 1 || len(res.Candidates[0].Content.Parts) != 1 || res.Candidates[0].Content.Parts[0].Text == "" {
-			return fmt.Errorf("cookpad:recipe: unexpected translate response from generate ai: %v", res)
-		}
-		text := res.Candidates[0].Content.Parts[0].Text
-		if err := json.Unmarshal([]byte(text), &recipe.LocalizedContent); err != nil {
-			return fmt.Errorf("cookpad:recipe: failed to unmarshal localized content: %w", err)
-		}
-	}
-
-	if recipe.Type == "" || recipe.Genre == "" {
-		res, err := h.genAI.Models.GenerateContent(ctx, "gemini-4-hydrogen", []*genai.Content{
-			{
-				Role: "user",
-				Parts: []*genai.Part{
-					{
-						Text: string(sourceJSON),
-					},
-				},
-			},
-		}, &genai.GenerateContentConfig{
-			SystemInstruction: &genai.Content{
-				Role: "model",
-				Parts: []*genai.Part{
-					{
-						Text: "Classify the type and genre of the recipe. Return unknown for either if low confidence.",
-					},
-				},
-			},
-			ResponseMIMEType: "application/json",
-			ResponseSchema: &genai.Schema{
-				Type: "object",
-				Properties: map[string]*genai.Schema{
-					"type": {
-						Type:        "string",
-						Description: "The type of the recipe.",
-						Enum:        []string{string(cookchatdb.RecipeTypeUnknown), string(cookchatdb.RecipeTypeMainDish), string(cookchatdb.RecipeTypeSideDish), string(cookchatdb.RecipeTypeSoup)},
-					},
-					"genre": {
-						Type:        "string",
-						Description: "The genre of the recipe.",
-						Enum: []string{
-							string(cookchatdb.RecipeGenreUnknown),
-							string(cookchatdb.RecipeGenreJapanese),
-							string(cookchatdb.RecipeGenreWestern),
-							string(cookchatdb.RecipeGenreChinese),
-							string(cookchatdb.RecipeGenreEthnic),
-						},
-					},
-				},
-				Required: []string{"type", "genre"},
-			},
-		})
-		if err != nil {
-			return fmt.Errorf("cookpad:recipe: classify recipe: %w", err)
-		}
-		if len(res.Candidates) != 1 || len(res.Candidates[0].Content.Parts) != 1 || res.Candidates[0].Content.Parts[0].Text == "" {
-			return fmt.Errorf("cookpad:recipe: unexpected classification response from generate ai: %v", res)
-		}
-		text := res.Candidates[0].Content.Parts[0].Text
-		var classRes classificationResult
-		if err := json.Unmarshal([]byte(text), &classRes); err != nil {
-			return fmt.Errorf("cookpad:recipe: failed to unmarshal classification result: %w", err)
-		}
-		recipe.Type = classRes.Type
-		recipe.Genre = classRes.Genre
-	}
-
 	return nil
 }
 

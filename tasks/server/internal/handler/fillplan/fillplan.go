@@ -5,7 +5,6 @@ package fillplan
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	firestore "cloud.google.com/go/firestore"
@@ -17,7 +16,6 @@ import (
 	"github.com/curioswitch/cookchat/common/planexec"
 	"github.com/curioswitch/cookchat/common/recipegen"
 	tasksapi "github.com/curioswitch/cookchat/tasks/api/go"
-	"github.com/curioswitch/cookchat/tasks/server/internal/llm"
 )
 
 func NewHandler(store *firestore.Client, genAI *genai.Client, processor *recipegen.PostProcessor) *Handler {
@@ -77,40 +75,9 @@ func (h *Handler) FillPlan(ctx context.Context, req *tasksapi.FillPlanRequest) (
 		return nil, err
 	}
 
-	content := make([]*genai.Content, len(recipes))
-	for i, recipe := range recipes {
-		recipeJSON, err := json.Marshal(planexec.RecipeInput{
-			RecipeID: recipe.ID,
-			Content:  recipe.Content,
-		})
-		if err != nil {
-			return nil, fmt.Errorf("fillplan: marshaling recipe content: %w", err)
-		}
-		content[i] = genai.NewContentFromText(string(recipeJSON), genai.RoleUser)
+	if err := planexec.Populate(ctx, h.genAI, recipes, &plan); err != nil {
+		return nil, fmt.Errorf("fillplan: %w", err)
 	}
-
-	res, err := h.genAI.Models.GenerateContent(ctx, "gemini-4-hydrogen", content, &genai.GenerateContentConfig{
-		SystemInstruction: genai.NewContentFromText(llm.GenerateExecutionPlanPrompt(), genai.RoleModel),
-		ResponseMIMEType:  "application/json",
-		ResponseSchema:    planexec.ResponseSchema(),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("fillplan: generating execution plan: %w", err)
-	}
-	if len(res.Candidates) != 1 || len(res.Candidates[0].Content.Parts) != 1 || res.Candidates[0].Content.Parts[0].Text == "" {
-		return nil, fmt.Errorf("fillplan: unexpected generation result: %v", res)
-	}
-
-	var generatedPlan planexec.GeneratedPlan
-	if err := json.Unmarshal([]byte(res.Candidates[0].Content.Parts[0].Text), &generatedPlan); err != nil {
-		return nil, fmt.Errorf("fillplan: parsing generation result: %w", err)
-	}
-	stepGroups, err := planexec.ResolveStepGroups(generatedPlan.StepGroups, recipes)
-	if err != nil {
-		return nil, fmt.Errorf("fillplan: resolving generated step references: %w", err)
-	}
-	plan.StepGroups = stepGroups
-	plan.Notes = generatedPlan.Notes
 	plan.Status = cookchatdb.PlanStatusActive
 	if _, err := planDoc.Ref.Set(ctx, plan); err != nil {
 		return nil, fmt.Errorf("fillplan: updating plan doc: %w", err)
