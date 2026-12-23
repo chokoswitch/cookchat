@@ -1,0 +1,21 @@
+{
+  "$id": "frontendapi.AddRecipeRequest.AddRecipeStep.jsonschema.strict.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "description": {
+      "description": "The description of the step.",
+      "type": "string"
+    },
+    "imageDataUrl": {
+      "description": "An image for the step, as a data URL.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "description",
+    "imageDataUrl"
+  ],
+  "title": "Add Recipe Step",
+  "type": "object"
+}

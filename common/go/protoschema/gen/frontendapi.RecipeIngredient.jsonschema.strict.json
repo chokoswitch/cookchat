@@ -1,0 +1,22 @@
+{
+  "$id": "frontendapi.RecipeIngredient.jsonschema.strict.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "An ingredient in a recipe.",
+  "properties": {
+    "name": {
+      "description": "The name of the ingredient.",
+      "type": "string"
+    },
+    "quantity": {
+      "description": "The quantity of the ingredient as free-form text.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "quantity"
+  ],
+  "title": "Recipe Ingredient",
+  "type": "object"
+}

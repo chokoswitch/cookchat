@@ -7,14 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"net/url"
-	"slices"
 	"strings"
 
 	"google.golang.org/genai/interactions/models/interactions"
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
+	"github.com/curioswitch/cookchat/common/protoschema"
 )
 
 const (
@@ -23,10 +22,6 @@ const (
 )
 
 func submitPlanTool() interactions.Tool {
-	// Chat plans require sourced recipes. Other generation paths can create original recipes.
-	recipe := maps.Clone(cookchatdb.RecipeContentSchema)
-	required, _ := recipe["required"].([]string)
-	recipe["required"] = slices.Concat(required, []string{"sourceUrl"})
 	return interactions.NewTool(interactions.Function{
 		Name:        new(submitPlanName),
 		Description: new("Submit the complete meal plan once the user has approved the recipes for every day."),
@@ -43,7 +38,7 @@ func submitPlanTool() interactions.Tool {
 						"description": "Three complete sourced recipes in order: main dish, side dish, soup.",
 						"minItems":    recipesPerDay,
 						"maxItems":    recipesPerDay,
-						"items":       recipe,
+						"items":       protoschema.SourcedRecipeContent,
 					},
 				},
 			},

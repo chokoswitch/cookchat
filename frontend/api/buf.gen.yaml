@@ -31,3 +31,15 @@ plugins:
       - github.com/wasilibs/go-protoc-gen-connect-query/v2/cmd/protoc-gen-connect-query@v2.3.1
     out: typescript
     opt: target=ts
+  # Recipe generation runs in all three servers. Keep the schemas in the
+  # shared module without importing the frontend API into the other servers.
+  - local:
+      - go
+      - run
+      # renovate: github.com/bufbuild/protoschema-plugins
+      - github.com/bufbuild/protoschema-plugins/cmd/protoc-gen-jsonschema@v0.7.0
+    out: ../../common/go/protoschema/gen
+    opt: target=json-strict
+    types:
+      - frontendapi.Recipe
+      - frontendapi.AddRecipeRequest

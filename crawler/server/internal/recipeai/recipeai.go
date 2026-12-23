@@ -13,6 +13,7 @@ import (
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
 	"github.com/curioswitch/cookchat/common/gemini"
+	"github.com/curioswitch/cookchat/common/protoschema"
 )
 
 type classification struct {
@@ -45,7 +46,7 @@ func TranslateAndClassify(ctx context.Context, client *genai.Client, recipe *coo
 	}
 	if recipe.LocalizedContent["en"] == nil {
 		english, err := gemini.GenerateJSON[cookchatdb.RecipeContent](ctx, client,
-			"Translate the provided recipe from Japanese to English.", cookchatdb.RecipeContentSchema, string(data))
+			"Translate the provided recipe from Japanese to English.", protoschema.RecipeContent, string(data))
 		if err != nil {
 			return fmt.Errorf("recipeai: translating recipe: %w", err)
 		}

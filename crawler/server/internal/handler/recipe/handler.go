@@ -23,6 +23,7 @@ import (
 	"github.com/curioswitch/cookchat/common/file"
 	"github.com/curioswitch/cookchat/common/gemini"
 	"github.com/curioswitch/cookchat/common/image"
+	"github.com/curioswitch/cookchat/common/protoschema"
 	crawlerapi "github.com/curioswitch/cookchat/crawler/api/go"
 	"github.com/curioswitch/cookchat/crawler/server/internal/recipeai"
 )
@@ -214,7 +215,7 @@ func (h *Handler) postProcessRecipe(ctx context.Context, recipe *cookchatdb.Reci
 	}
 
 	rewritten, err := gemini.GenerateJSON[cookchatdb.RecipeContent](ctx, h.genAI,
-		"Read the provided recipe and return the same recipe, with title, recipe description, and step description updated to be told by you, in Japanese. Do not copy-paste the input as-is, but update these by retelling them. Keep the same recipe and preserve the number and order of steps. Return all other fields as-is from the input.", cookchatdb.RecipeContentSchema, string(sourceJSON))
+		"Read the provided recipe and return the same recipe, with title, recipe description, and step description updated to be told by you, in Japanese. Do not copy-paste the input as-is, but update these by retelling them. Keep the same recipe and preserve the number and order of steps. Return all other fields as-is from the input.", protoschema.RecipeContent, string(sourceJSON))
 	if err != nil {
 		return fmt.Errorf("recipe: recreate recipe: %w", err)
 	}
