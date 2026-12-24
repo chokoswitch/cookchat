@@ -22,6 +22,7 @@ import (
 	"google.golang.org/genai"
 
 	"github.com/curioswitch/cookchat/common/file"
+	"github.com/curioswitch/cookchat/common/gemini"
 	"github.com/curioswitch/cookchat/common/image"
 	"github.com/curioswitch/cookchat/common/recipegen"
 	tasksapi "github.com/curioswitch/cookchat/tasks/api/go"
@@ -82,12 +83,13 @@ func setupServer(ctx context.Context, conf *config.Config, s *server.Server) err
 		}
 	}()
 
-	genAI, err := genai.NewClient(ctx, &genai.ClientConfig{
+	sdk, err := genai.NewClient(ctx, &genai.ClientConfig{
 		Backend: genai.BackendGeminiAPI,
 	})
 	if err != nil {
 		return fmt.Errorf("creating genai client: %w", err)
 	}
+	genAI := gemini.NewClient(sdk, conf.Gemini)
 
 	io := file.NewIO(storage, publicBucket)
 	// All concurrent FillPlan requests share the app container's 512 MiB.

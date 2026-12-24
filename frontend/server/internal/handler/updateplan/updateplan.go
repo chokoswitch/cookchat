@@ -9,14 +9,14 @@ import (
 
 	"cloud.google.com/go/firestore"
 	"github.com/curioswitch/go-usegcp/middleware/firebaseauth"
-	"google.golang.org/genai"
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
+	"github.com/curioswitch/cookchat/common/gemini"
 	"github.com/curioswitch/cookchat/common/planexec"
 	frontendapi "github.com/curioswitch/cookchat/frontend/api/go"
 )
 
-func NewHandler(genAI *genai.Client, store *firestore.Client) *Handler {
+func NewHandler(genAI *gemini.Client, store *firestore.Client) *Handler {
 	return &Handler{
 		genAI: genAI,
 		store: store,
@@ -24,7 +24,7 @@ func NewHandler(genAI *genai.Client, store *firestore.Client) *Handler {
 }
 
 type Handler struct {
-	genAI *genai.Client
+	genAI *gemini.Client
 	store *firestore.Client
 }
 

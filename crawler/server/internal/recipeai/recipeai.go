@@ -9,8 +9,6 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"google.golang.org/genai"
-
 	"github.com/curioswitch/cookchat/common/cookchatdb"
 	"github.com/curioswitch/cookchat/common/gemini"
 	"github.com/curioswitch/cookchat/common/protoschema"
@@ -39,7 +37,7 @@ var classificationSchema = map[string]any{
 }
 
 // TranslateAndClassify fills missing English content and recipe metadata.
-func TranslateAndClassify(ctx context.Context, client *genai.Client, recipe *cookchatdb.Recipe) error {
+func TranslateAndClassify(ctx context.Context, client *gemini.Client, recipe *cookchatdb.Recipe) error {
 	data, err := json.Marshal(recipe.Content)
 	if err != nil {
 		return fmt.Errorf("recipeai: encoding recipe: %w", err)

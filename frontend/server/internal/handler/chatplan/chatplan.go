@@ -24,13 +24,13 @@ import (
 	"github.com/curioswitch/go-usegcp/middleware/firebaseauth"
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/api/iterator"
-	"google.golang.org/genai"
 	"google.golang.org/genai/interactions/models/interactions"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
+	"github.com/curioswitch/cookchat/common/gemini"
 	frontendapi "github.com/curioswitch/cookchat/frontend/api/go"
 	"github.com/curioswitch/cookchat/frontend/server/internal/config"
 	"github.com/curioswitch/cookchat/frontend/server/internal/i18n"
@@ -38,7 +38,7 @@ import (
 	tasksapi "github.com/curioswitch/cookchat/tasks/api/go"
 )
 
-func NewHandler(genAI *genai.Client, store *firestore.Client, search *discoveryengine.SearchClient, tasks *cloudtasks.Client, tasksConfig config.Tasks, filesBucket string) *Handler {
+func NewHandler(genAI *gemini.Client, store *firestore.Client, search *discoveryengine.SearchClient, tasks *cloudtasks.Client, tasksConfig config.Tasks, filesBucket string) *Handler {
 	return &Handler{
 		genAI:       genAI,
 		store:       store,
@@ -50,7 +50,7 @@ func NewHandler(genAI *genai.Client, store *firestore.Client, search *discoverye
 }
 
 type Handler struct {
-	genAI       *genai.Client
+	genAI       *gemini.Client
 	store       *firestore.Client
 	search      *discoveryengine.SearchClient
 	tasks       *cloudtasks.Client

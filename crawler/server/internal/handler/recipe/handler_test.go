@@ -13,7 +13,9 @@ import (
 
 	"google.golang.org/genai"
 
+	"github.com/curioswitch/cookchat/common/config"
 	"github.com/curioswitch/cookchat/common/cookchatdb"
+	"github.com/curioswitch/cookchat/common/gemini"
 )
 
 type recipeTransport struct {
@@ -50,7 +52,7 @@ func TestPostProcessRecipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &Handler{genAI: client}
+	h := &Handler{genAI: gemini.NewClient(client, config.Gemini{})}
 	recipe := &cookchatdb.Recipe{
 		ID: "original", SourceID: "source", ImageURL: "main.jpg",
 		Content: cookchatdb.RecipeContent{

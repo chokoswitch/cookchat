@@ -25,6 +25,7 @@ import (
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
 	"github.com/curioswitch/cookchat/common/file"
+	"github.com/curioswitch/cookchat/common/gemini"
 	"github.com/curioswitch/cookchat/common/image"
 	"github.com/curioswitch/cookchat/common/recipegen"
 	"github.com/curioswitch/cookchat/crawler/server/internal/config"
@@ -48,7 +49,7 @@ func main() {
 }
 
 func runBatch(ctx context.Context, conf *config.Config, _ *server.Server) error {
-	if err := run(ctx, conf.Google.Project, conf.Google.Project+"-public", *resumeFrom); err != nil {
+	if err := run(ctx, conf, *resumeFrom); err != nil {
 		return err
 	}
 
@@ -58,7 +59,9 @@ func runBatch(ctx context.Context, conf *config.Config, _ *server.Server) error 
 	return nil
 }
 
-func run(ctx context.Context, project, bucket, resumeFrom string) error {
+func run(ctx context.Context, conf *config.Config, resumeFrom string) error {
+	project := conf.Google.Project
+	bucket := project + "-public"
 	var sourceRecipes []sourceRecipe
 	if err := json.Unmarshal(recipesJSON, &sourceRecipes); err != nil {
 		return fmt.Errorf("decode embedded recipes: %w", err)
@@ -103,7 +106,7 @@ func run(ctx context.Context, project, bucket, resumeFrom string) error {
 	if err != nil {
 		return fmt.Errorf("create GenAI client: %w", err)
 	}
-	processor := recipegen.NewPostProcessor(genAI, store, image.NewWriter(file.NewIO(storageClient, bucket)))
+	processor := recipegen.NewPostProcessor(gemini.NewClient(genAI, conf.Gemini), store, image.NewWriter(file.NewIO(storageClient, bucket)))
 	recipes := store.Collection("recipes")
 	grp, grpCtx := errgroup.WithContext(ctx)
 	grp.SetLimit(8)

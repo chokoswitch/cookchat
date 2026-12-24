@@ -14,6 +14,8 @@ import (
 	"google.golang.org/genai"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/curioswitch/cookchat/common/config"
+	"github.com/curioswitch/cookchat/common/gemini"
 	frontendapi "github.com/curioswitch/cookchat/frontend/api/go"
 )
 
@@ -46,7 +48,7 @@ func TestGenerateRecipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := NewHandler(client, nil, nil, "").GenerateRecipe(t.Context(), &frontendapi.GenerateRecipeRequest{Prompt: "Soup"})
+	got, err := NewHandler(gemini.NewClient(client, config.Gemini{}), nil, nil, "").GenerateRecipe(t.Context(), &frontendapi.GenerateRecipeRequest{Prompt: "Soup"})
 	if err != nil {
 		t.Fatal(err)
 	}
