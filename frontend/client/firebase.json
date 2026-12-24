@@ -24,6 +24,10 @@
         }
       },
       {
+        "source": "/en/**",
+        "destination": "/en/_shell.html"
+      },
+      {
         "source": "**",
         "destination": "/_shell.html"
       }
@@ -43,7 +47,7 @@
         ]
       },
       {
-        "source": "/login{,/**}",
+        "source": "/{login,en/login}{,/**}",
         "headers": [
           {
             "key": "Cross-Origin-Opener-Policy",

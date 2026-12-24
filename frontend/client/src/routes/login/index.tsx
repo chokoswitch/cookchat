@@ -12,6 +12,7 @@ import { useCallback, useEffect } from "react";
 
 import logoSVG from "../../assets/logo.svg";
 import { getFirebaseConfig } from "../../hooks/firebase/config";
+import { m } from "../../paraglide/messages";
 
 export const Route = createFileRoute("/login/")({
   component: Page,
@@ -55,7 +56,7 @@ function Page() {
         className="h-14 w-[70%] max-w-[360px] rounded-lg bg-yellow-400 text-lg font-semibold text-white hover:bg-yellow-500"
         onPress={onLoginClick}
       >
-        Login with Google
+        {m.login_with_google()}
       </Button>
     </div>
   );

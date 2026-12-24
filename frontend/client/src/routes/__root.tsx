@@ -3,20 +3,20 @@ import {
   HeadContent,
   Outlet,
   Scripts,
+  useHydrated,
+  useLocation,
 } from "@tanstack/react-router";
 
 import Layout from "../layouts/Layout";
 import appCss from "../layouts/styles.css?url";
 import Wrapper from "../layouts/Wrapper";
 import { getLocale } from "../paraglide/runtime";
+import redirectLocale from "../redirectLocale.js?raw";
 
 export const Route = createRootRoute({
-  beforeLoad: async () => {
-    if (typeof document !== "undefined") {
-      document.documentElement.setAttribute("lang", getLocale());
-    }
-  },
+  beforeLoad: ({ location }) => ({ initialPathname: location.pathname }),
   head: () => ({
+    scripts: [{ children: redirectLocale }],
     meta: [
       {
         charSet: "utf-8",
@@ -42,7 +42,7 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
-    <html lang={getLocale()} suppressHydrationWarning>
+    <html lang={getLocale()}>
       <head>
         <HeadContent />
       </head>
@@ -55,9 +55,14 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 }
 
 function AppShell() {
+  // Firebase serves /_shell for dynamic URLs. Hydrate its header and footer
+  // before rendering the title and navigation for the actual route.
+  const { initialPathname } = Route.useRouteContext();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const hydrated = useHydrated();
   return (
     <Wrapper>
-      <Layout>
+      <Layout path={hydrated ? pathname : initialPathname}>
         <Outlet />
       </Layout>
     </Wrapper>

@@ -4,7 +4,7 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-export default defineConfig(({ command }) => ({
+export default defineConfig({
   optimizeDeps: {
     // TanStack's store imports this CommonJS shim. Include it directly so
     // conversion to ESM does not depend on where the store is hoisted.
@@ -14,20 +14,30 @@ export default defineConfig(({ command }) => ({
     paraglideVitePlugin({
       project: "./project.inlang",
       outdir: "./src/paraglide",
+      strategy: ["url", "baseLocale"],
+      trailingSlash: "never",
     }),
     tanstackStart({
       prerender: {
         enabled: true,
-        crawlLinks: true,
+        // TanStack already discovers all unprefixed static routes.
+        crawlLinks: false,
       },
-      router:
-        command === "serve"
-          ? {
-              codeSplittingOptions: {
-                defaultBehavior: [],
-              },
-            }
-          : undefined,
+      pages: [
+        // Crawl English navigation and seed pages without incoming links.
+        { path: "/en", prerender: { crawlLinks: true } },
+        { path: "/en/login" },
+        { path: "/en/custom" },
+        { path: "/en/recipes/add" },
+        // TanStack's spa option only emits the default locale's fallback.
+        {
+          path: "/en/_shell",
+          prerender: {
+            headers: { "X-TSS_SHELL": "true" },
+            autoSubfolderIndex: false,
+          },
+        },
+      ],
       spa: {
         maskPath: "/_shell",
         prerender: {
@@ -47,4 +57,4 @@ export default defineConfig(({ command }) => ({
       },
     },
   },
-}));
+});
