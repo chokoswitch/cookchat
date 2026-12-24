@@ -4,13 +4,13 @@ go 1.27.5
 
 require (
 	github.com/curioswitch/go-build v0.12.0
-	github.com/curioswitch/go-curiostack v0.0.0-20261028051842-0db18cf4135a
+	github.com/curioswitch/go-curiostack v0.0.0-20261224055627-ac013ad0379f
 	github.com/goyek/x v0.4.0
 )
 
 require (
 	github.com/fatih/color v1.19.0 // indirect
-	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
+	github.com/go-viper/mapstructure/v2 v2.6.0 // indirect
 	github.com/goyek/goyek/v3 v3.0.1 // indirect
 	github.com/knadh/koanf/maps v0.1.2 // indirect
 	github.com/knadh/koanf/parsers/yaml v1.1.1 // indirect
