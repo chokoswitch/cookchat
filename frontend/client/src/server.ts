@@ -1,5 +1,7 @@
 import handler, { createServerEntry } from "@tanstack/react-start/server-entry";
 
+import { paraglideMiddleware } from "./paraglide/server";
+
 function withCrossOriginIsolation(req: Request, response: Response) {
   const headers = new Headers(response.headers);
   const pathname = new URL(req.url).pathname;
@@ -28,8 +30,11 @@ function withCrossOriginIsolation(req: Request, response: Response) {
 }
 
 export default createServerEntry({
-  async fetch(req) {
-    const response = await handler.fetch(req);
-    return withCrossOriginIsolation(req, response);
+  fetch(req) {
+    return paraglideMiddleware(req, async ({ request }) => {
+      // The router rewrites the original URL. The policy uses the unprefixed path.
+      const response = await handler.fetch(req);
+      return withCrossOriginIsolation(request, response);
+    });
   },
 });

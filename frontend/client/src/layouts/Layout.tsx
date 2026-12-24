@@ -1,5 +1,5 @@
 import { Badge, Separator } from "@heroui/react";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { useCallback } from "react";
 import { FaRegUserCircle } from "react-icons/fa";
 import {
@@ -16,6 +16,7 @@ import logoSVG from "../assets/logo.svg";
 import { BackButton } from "../components/BackButton";
 import { ChatButton } from "../components/ChatButton";
 import { m } from "../paraglide/messages";
+import { localizeUrl } from "../paraglide/runtime";
 import { useCartStore, useChatStore } from "../stores";
 
 import { AppViewport } from "./AppViewport";
@@ -52,10 +53,13 @@ function getPageTitle(path: string) {
   return undefined;
 }
 
-export default function Layout({ children }: { children: React.ReactNode }) {
-  const path = useRouterState({
-    select: (state) => state.location.pathname,
-  });
+export default function Layout({
+  children,
+  path,
+}: {
+  children: React.ReactNode;
+  path: string;
+}) {
   const isHome = path === "/";
   const isLogin = path === "/login";
   const isCart = path === "/cart";
@@ -72,7 +76,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       texts.push(
         `
 ${recipe.title}
-${import.meta.env.VITE_URL_BASE}recipes/${recipe.id}
+${localizeUrl(new URL(`/recipes/${recipe.id}`, import.meta.env.VITE_URL_BASE))}
 
 ${recipe.ingredients
   .filter((ingredient) => !ingredient.selected)

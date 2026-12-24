@@ -3,6 +3,7 @@ import { useEffect } from "react";
 
 import { FirebaseProvider, useFirebase } from "../hooks/firebase";
 import { FrontendServiceProvider } from "../hooks/rpc";
+import { localizeHref, localizeUrl } from "../paraglide/runtime";
 
 function Authorizer({ children }: { children: React.ReactNode }) {
   const firebase = useFirebase();
@@ -22,22 +23,22 @@ function Authorizer({ children }: { children: React.ReactNode }) {
     if (isLogin) {
       if (firebase.user) {
         const next = new URLSearchParams(location.searchStr).get("next");
-        if (next) {
-          const nextDecoded = decodeURIComponent(next);
-          if (nextDecoded.startsWith("/")) {
-            window.location.replace(nextDecoded);
-            return;
-          }
-        }
-        window.location.replace("/");
+        const destination = next?.startsWith("/")
+          ? URL.parse(next, window.location.origin)
+          : null;
+        window.location.replace(
+          destination?.origin === window.location.origin
+            ? localizeUrl(destination).href
+            : localizeHref("/"),
+        );
         return;
       }
     } else if (!firebase.user) {
-      const loginUrl = `/login?next=${encodeURIComponent(location.pathname)}`;
-      window.location.replace(loginUrl);
+      const search = new URLSearchParams({ next: location.href });
+      window.location.replace(`${localizeHref("/login")}?${search}`);
       return;
     }
-  }, [firebase, location.pathname, location.searchStr]);
+  }, [firebase, location.href, location.pathname, location.searchStr]);
 
   return <div>{children}</div>;
 }

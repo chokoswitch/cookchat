@@ -15,7 +15,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useFrontendQueries } from "../../hooks/rpc";
 import { m } from "../../paraglide/messages";
-import { getLocale, setLocale } from "../../paraglide/runtime";
+import {
+  cookieMaxAge,
+  cookieName,
+  getLocale,
+  isLocale,
+  setLocale,
+} from "../../paraglide/runtime";
 import {
   setMicrophoneDeviceId,
   setModel,
@@ -36,9 +42,17 @@ function Page() {
   const locale = getLocale();
 
   const onLanguageChange = useCallback((lang: Key | null) => {
-    if (lang) {
-      setLocale(String(lang) as "en" | "ja");
+    if (!isLocale(lang)) {
+      return;
     }
+    // Only an explicit choice should override the language of future links.
+    try {
+      // biome-ignore lint/suspicious/noDocumentCookie: persist the validated locale synchronously before navigation.
+      document.cookie = `${cookieName}=${lang}; Path=/; Max-Age=${cookieMaxAge}; SameSite=Lax`;
+    } catch {
+      // Still switch the current page if the browser blocks cookies.
+    }
+    setLocale(lang);
   }, []);
 
   const onSpeakerChange = useCallback(async (speaker: Key | null) => {

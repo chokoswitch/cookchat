@@ -10,8 +10,10 @@ import { Button } from "@heroui/react";
 import { Temporal } from "@js-temporal/polyfill";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ClientOnly,
   createFileRoute,
   Link as RouterLink,
+  useHydrated,
   useNavigate,
 } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
@@ -239,78 +241,88 @@ function DateSelect({
 
   return (
     <div>
-      <div className="p-4 bg-white">
-        <h2 className="text-gray-600 text-large mb-4">
-          {m.plans_month_title({ month })}
-        </h2>
-        <div className="flex justify-between items-center">
-          <Button isIconOnly className="bg-yellow-400 size-3" onClick={onLeft}>
-            <FaArrowLeft className="text-white size-2" />
-          </Button>
-          <div
-            className={twMerge("flex", !swiping && "transition-transform")}
-            style={{ transform: `translateX(${swipeOffset}px)` }}
-            {...swipeHandlers}
-          >
-            {dates.map(({ date, plans }, i) => {
-              const representativeRecipe = plans[0]?.recipes[0];
+      <ClientOnly>
+        <div className="p-4 bg-white">
+          <h2 className="text-gray-600 text-large mb-4">
+            {m.plans_month_title({ month })}
+          </h2>
+          <div className="flex justify-between items-center">
+            <Button
+              isIconOnly
+              className="bg-yellow-400 size-3"
+              onClick={onLeft}
+            >
+              <FaArrowLeft className="text-white size-2" />
+            </Button>
+            <div
+              className={twMerge("flex", !swiping && "transition-transform")}
+              style={{ transform: `translateX(${swipeOffset}px)` }}
+              {...swipeHandlers}
+            >
+              {dates.map(({ date, plans }, i) => {
+                const representativeRecipe = plans[0]?.recipes[0];
 
-              return (
-                <div
-                  key={date.toString()}
-                  className="flex flex-col gap-2 items-center"
-                >
-                  <div className="text-gray-400">
-                    {date.toLocaleString(locale, { weekday: "short" })}
-                  </div>
-                  <button
-                    type="button"
-                    className="p-1 md:p-10 cursor-pointer"
-                    data-offset={i}
-                    data-date={date.toString()}
-                    onClick={onDateClick}
+                return (
+                  <div
+                    key={date.toString()}
+                    className="flex flex-col gap-2 items-center"
                   >
-                    <div className="flex flex-col items-center gap-1">
-                      {representativeRecipe ? (
-                        <PlanRecipeImage
-                          imageUrl={representativeRecipe.imageUrl}
-                          title={representativeRecipe.title}
-                          loadingLabel={m.plan_image_generating()}
-                          hasLoadError={failedRecipeImageIds.has(
-                            representativeRecipe.id,
-                          )}
-                          onLoadError={() =>
-                            onRecipeImageError(representativeRecipe.id)
-                          }
-                          compact
-                          className="size-9 rounded-md object-cover md:size-11"
-                        />
-                      ) : (
-                        <div
-                          aria-hidden
-                          className="size-9 invisible md:size-11"
-                        />
-                      )}
-                      <div
-                        className={twMerge(
-                          date.equals(selectedDate)
-                            ? "text-yellow-500"
-                            : "text-gray-600",
-                        )}
-                      >
-                        {date.day}
-                      </div>
+                    <div className="text-gray-400">
+                      {date.toLocaleString(locale, { weekday: "short" })}
                     </div>
-                  </button>
-                </div>
-              );
-            })}
+                    <button
+                      type="button"
+                      className="p-1 md:p-10 cursor-pointer"
+                      data-offset={i}
+                      data-date={date.toString()}
+                      onClick={onDateClick}
+                    >
+                      <div className="flex flex-col items-center gap-1">
+                        {representativeRecipe ? (
+                          <PlanRecipeImage
+                            imageUrl={representativeRecipe.imageUrl}
+                            title={representativeRecipe.title}
+                            loadingLabel={m.plan_image_generating()}
+                            hasLoadError={failedRecipeImageIds.has(
+                              representativeRecipe.id,
+                            )}
+                            onLoadError={() =>
+                              onRecipeImageError(representativeRecipe.id)
+                            }
+                            compact
+                            className="size-9 rounded-md object-cover md:size-11"
+                          />
+                        ) : (
+                          <div
+                            aria-hidden
+                            className="size-9 invisible md:size-11"
+                          />
+                        )}
+                        <div
+                          className={twMerge(
+                            date.equals(selectedDate)
+                              ? "text-yellow-500"
+                              : "text-gray-600",
+                          )}
+                        >
+                          {date.day}
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <Button
+              isIconOnly
+              className="bg-yellow-400 size-3"
+              onClick={onRight}
+            >
+              <FaArrowRight className="text-white size-2" />
+            </Button>
           </div>
-          <Button isIconOnly className="bg-yellow-400 size-3" onClick={onRight}>
-            <FaArrowRight className="text-white size-2" />
-          </Button>
         </div>
-      </div>
+      </ClientOnly>
       <div className="flex flex-col gap-2 p-4">
         {plans === undefined && <div>{m.common_loading()}</div>}
         {selectedPlans.map((plan) => (
@@ -330,6 +342,7 @@ function DateSelect({
 function Page() {
   const queryClient = useQueryClient();
   const queries = useFrontendQueries();
+  const hydrated = useHydrated();
 
   const today = useMemo(() => Temporal.Now.plainDateISO(), []);
   const [startDate, setStartDate] = useState(today.subtract({ days: 3 }));
@@ -412,9 +425,7 @@ function Page() {
       <div className="flex justify-center">
         <RouterLink
           to="/plans/add"
-          search={{
-            start: selectedDate.toString(),
-          }}
+          search={hydrated ? { start: selectedDate.toString() } : {}}
           className="block fixed bottom-30"
         >
           <Button className="text-white bg-yellow-400">
