@@ -5,6 +5,8 @@ package config
 
 import (
 	"github.com/curioswitch/go-curiostack/config"
+
+	commonconfig "github.com/curioswitch/cookchat/common/config"
 )
 
 // Authorization contains the configuration for authorizing access to the application.
@@ -30,6 +32,7 @@ type Tasks struct {
 
 type Config struct {
 	config.Common
+	commonconfig.CookChat
 
 	// Authorization is the configuration for authorizing access to the application.
 	Authorization Authorization `koanf:"authorization"`

@@ -10,8 +10,6 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"google.golang.org/genai"
-
 	"github.com/curioswitch/cookchat/common/cookchatdb"
 	"github.com/curioswitch/cookchat/common/gemini"
 )
@@ -45,7 +43,7 @@ type GeneratedPlan struct {
 }
 
 // Populate generates the execution plan and resolves all references before updating plan.
-func Populate(ctx context.Context, client *genai.Client, recipes []cookchatdb.Recipe, plan *cookchatdb.Plan) error {
+func Populate(ctx context.Context, client *gemini.Client, recipes []cookchatdb.Recipe, plan *cookchatdb.Plan) error {
 	inputs := make([]string, len(recipes))
 	for i, recipe := range recipes {
 		data, err := json.Marshal(RecipeInput{RecipeID: recipe.ID, Content: recipe.Content})

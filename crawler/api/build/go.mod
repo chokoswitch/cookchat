@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/curioswitch/go-build v0.12.0
-	github.com/curioswitch/go-curiostack v0.0.0-20261224055627-ac013ad0379f
+	github.com/curioswitch/go-curiostack v0.0.0-20261224090112-308fd07dd3ca
 	github.com/goyek/x v0.4.0
 )
 

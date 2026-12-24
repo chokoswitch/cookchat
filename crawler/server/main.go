@@ -21,6 +21,7 @@ import (
 	"github.com/gocolly/colly/v2"
 	"google.golang.org/genai"
 
+	"github.com/curioswitch/cookchat/common/gemini"
 	crawlerapi "github.com/curioswitch/cookchat/crawler/api/go"
 	"github.com/curioswitch/cookchat/crawler/api/go/crawlerapiconnect"
 	"github.com/curioswitch/cookchat/crawler/server/internal/config"
@@ -76,7 +77,7 @@ func setupServer(ctx context.Context, conf *config.Config, s *server.Server) err
 		colly.UserAgent("CurioBot/0.1"),
 	)
 
-	genAI, err := genai.NewClient(ctx, &genai.ClientConfig{
+	sdk, err := genai.NewClient(ctx, &genai.ClientConfig{
 		Backend:  genai.BackendVertexAI,
 		Project:  conf.Google.Project,
 		Location: "global",
@@ -84,6 +85,7 @@ func setupServer(ctx context.Context, conf *config.Config, s *server.Server) err
 	if err != nil {
 		return fmt.Errorf("creating genai client: %w", err)
 	}
+	genAI := gemini.NewClient(sdk, conf.Gemini)
 
 	service := newCrawlerService(
 		recipe.NewHandler(baseCollector, firestore, storage, genAI, publicBucket),

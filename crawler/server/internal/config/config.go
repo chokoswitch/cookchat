@@ -5,6 +5,8 @@ package config
 
 import (
 	"github.com/curioswitch/go-curiostack/config"
+
+	commonconfig "github.com/curioswitch/cookchat/common/config"
 )
 
 // Services are URLs to access other services.
@@ -17,4 +19,5 @@ type Config struct {
 	Services Services `koanf:"services"`
 
 	config.Common
+	commonconfig.CookChat
 }
