@@ -153,7 +153,8 @@ func (h *Handler) StartChat(ctx context.Context, req *frontendapi.StartChatReque
 }
 
 func (h *Handler) startChatOpenAI(ctx context.Context, req *frontendapi.StartChatRequest, prompt string) (*frontendapi.StartChatResponse, error) {
-	if req.GetModel() == "gpt-live-1" {
+	// Existing clients persist "gpt-live-1" as the Live selection.
+	if req.GetModel() == liveModel || req.GetModel() == "gpt-live-1" {
 		return h.startChatLive(ctx, req, prompt)
 	}
 	model := "gpt-realtime-2.1-mini"
