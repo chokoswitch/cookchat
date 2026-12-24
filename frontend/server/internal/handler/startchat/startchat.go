@@ -12,8 +12,8 @@ import (
 	"cloud.google.com/go/firestore"
 	"connectrpc.com/connect/v2"
 	"github.com/curioswitch/go-usegcp/middleware/firebaseauth"
-	"github.com/openai/openai-go/v3"
-	"github.com/openai/openai-go/v3/realtime"
+	"github.com/openai/openai-go/v4"
+	"github.com/openai/openai-go/v4/realtime"
 	"google.golang.org/api/iterator"
 	"google.golang.org/genai"
 
