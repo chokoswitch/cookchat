@@ -1,7 +1,7 @@
 github.com/curioswitch/go-build v0.12.0 h1:yEiQcbBzmAKzrV6vUn1S/RR3s53Owx2bQTf8VC2aH60=
 github.com/curioswitch/go-build v0.12.0/go.mod h1:ZQuRTBRXk5b812Xs3RU6mgln2uuQ0MzYYkCkMdmkNeU=
-github.com/curioswitch/go-curiostack v0.0.0-20261224055627-ac013ad0379f h1:WQTevSvhIYfA6HUzwgWHWs38iWhK7ZoocTvEWzj7xhE=
-github.com/curioswitch/go-curiostack v0.0.0-20261224055627-ac013ad0379f/go.mod h1:ndZJgr73GZmRSIJv6cOzzWe95M2BBmYRJbEupmX2Opw=
+github.com/curioswitch/go-curiostack v0.0.0-20261224090112-308fd07dd3ca h1:Pmk+VhnZinszyrOmTz49jfnbpzmYACr6yGH8OGygLAU=
+github.com/curioswitch/go-curiostack v0.0.0-20261224090112-308fd07dd3ca/go.mod h1:OjyP1rqN17Zdy+12VyapFeGWQTVC1mafaZADTP0k68E=
 github.com/fatih/color v1.19.0 h1:Zp3PiM21/9Ld6FzSKyL5c/BULoe/ONr9KlbYVOfG8+w=
 github.com/fatih/color v1.19.0/go.mod h1:zNk67I0ZUT1bEGsSGyCZYZNrHuTkJJB+r6Q9VuMi0LE=
 github.com/go-viper/mapstructure/v2 v2.6.0 h1:UMNJPL8AWYJALWOsrdHf90VZIHi0WB1ICFrIlbUrtWs=

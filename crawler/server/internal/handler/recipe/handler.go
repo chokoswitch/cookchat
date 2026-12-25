@@ -15,7 +15,6 @@ import (
 	"cloud.google.com/go/storage"
 	"github.com/gocolly/colly/v2"
 	"golang.org/x/sync/errgroup"
-	"google.golang.org/genai"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -47,7 +46,7 @@ type orangepadSchema struct {
 	Graph []recipeSchema `json:"@graph"`
 }
 
-func NewHandler(baseCollector *colly.Collector, store *firestore.Client, storage *storage.Client, genAI *genai.Client, publicBucket string) *Handler {
+func NewHandler(baseCollector *colly.Collector, store *firestore.Client, storage *storage.Client, genAI *gemini.Client, publicBucket string) *Handler {
 	return &Handler{
 		baseCollector: baseCollector,
 		store:         store,
@@ -60,7 +59,7 @@ type Handler struct {
 	baseCollector *colly.Collector
 	store         *firestore.Client
 	images        *image.Writer
-	genAI         *genai.Client
+	genAI         *gemini.Client
 }
 
 func (h *Handler) CrawlRecipe(ctx context.Context, req *crawlerapi.CrawlRecipeRequest) (*crawlerapi.CrawlRecipeResponse, error) {

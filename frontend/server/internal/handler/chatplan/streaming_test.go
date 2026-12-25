@@ -15,7 +15,9 @@ import (
 	"google.golang.org/genai"
 	"google.golang.org/genai/interactions/models/interactions"
 
+	"github.com/curioswitch/cookchat/common/config"
 	"github.com/curioswitch/cookchat/common/cookchatdb"
+	"github.com/curioswitch/cookchat/common/gemini"
 )
 
 type streamTransport struct {
@@ -47,7 +49,7 @@ func streamHandler(t *testing.T, tr *streamTransport) *Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &Handler{genAI: client}
+	return &Handler{genAI: gemini.NewClient(client, config.Gemini{})}
 }
 
 func TestStreamPlan(t *testing.T) {

@@ -10,15 +10,15 @@ import (
 	firestore "cloud.google.com/go/firestore"
 	"github.com/curioswitch/go-usegcp/middleware/firebaseauth"
 	"golang.org/x/sync/errgroup"
-	"google.golang.org/genai"
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
+	"github.com/curioswitch/cookchat/common/gemini"
 	"github.com/curioswitch/cookchat/common/planexec"
 	"github.com/curioswitch/cookchat/common/recipegen"
 	tasksapi "github.com/curioswitch/cookchat/tasks/api/go"
 )
 
-func NewHandler(store *firestore.Client, genAI *genai.Client, processor *recipegen.PostProcessor) *Handler {
+func NewHandler(store *firestore.Client, genAI *gemini.Client, processor *recipegen.PostProcessor) *Handler {
 	return &Handler{
 		store:     store,
 		genAI:     genAI,
@@ -28,7 +28,7 @@ func NewHandler(store *firestore.Client, genAI *genai.Client, processor *recipeg
 
 type Handler struct {
 	store     *firestore.Client
-	genAI     *genai.Client
+	genAI     *gemini.Client
 	processor *recipegen.PostProcessor
 }
 

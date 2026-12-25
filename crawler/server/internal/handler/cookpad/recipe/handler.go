@@ -15,18 +15,18 @@ import (
 	"cloud.google.com/go/storage"
 	"github.com/gocolly/colly/v2"
 	"github.com/wandb/parallel"
-	"google.golang.org/genai"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
+	"github.com/curioswitch/cookchat/common/gemini"
 	crawlerapi "github.com/curioswitch/cookchat/crawler/api/go"
 	"github.com/curioswitch/cookchat/crawler/server/internal/recipeai"
 )
 
 var errMalformedID = errors.New("cookpad:recipe: malformed ID in existing recipe")
 
-func NewHandler(baseCollector *colly.Collector, store *firestore.Client, storage *storage.Client, genAI *genai.Client, publicBucket string) *Handler {
+func NewHandler(baseCollector *colly.Collector, store *firestore.Client, storage *storage.Client, genAI *gemini.Client, publicBucket string) *Handler {
 	return &Handler{
 		baseCollector: baseCollector,
 		store:         store,
@@ -40,7 +40,7 @@ type Handler struct {
 	baseCollector *colly.Collector
 	store         *firestore.Client
 	storage       *storage.Client
-	genAI         *genai.Client
+	genAI         *gemini.Client
 	publicBucket  string
 }
 

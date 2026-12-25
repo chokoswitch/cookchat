@@ -13,6 +13,8 @@ import (
 	"testing/synctest"
 
 	"google.golang.org/genai"
+
+	"github.com/curioswitch/cookchat/common/config"
 )
 
 type transport func(*http.Request) *http.Response
@@ -22,7 +24,12 @@ func (f transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return f(req), nil
 }
 
-func testClient(t *testing.T, backend genai.Backend, f transport) *genai.Client {
+func testClient(t *testing.T, backend genai.Backend, f transport) *Client {
+	t.Helper()
+	return NewClient(testSDK(t, backend, f), config.Gemini{})
+}
+
+func testSDK(t *testing.T, backend genai.Backend, f transport) *genai.Client {
 	t.Helper()
 	cfg := &genai.ClientConfig{Backend: backend, HTTPClient: &http.Client{Transport: f}}
 	if backend == genai.BackendVertexAI {

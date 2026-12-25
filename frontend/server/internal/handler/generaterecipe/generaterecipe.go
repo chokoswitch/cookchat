@@ -10,7 +10,6 @@ import (
 
 	"cloud.google.com/go/firestore"
 	"cloud.google.com/go/storage"
-	"google.golang.org/genai"
 	"google.golang.org/protobuf/encoding/protojson"
 
 	"github.com/curioswitch/cookchat/common/gemini"
@@ -19,7 +18,7 @@ import (
 	"github.com/curioswitch/cookchat/frontend/server/internal/llm"
 )
 
-func NewHandler(genAI *genai.Client, store *firestore.Client, storage *storage.Client, publicBucket string) *Handler {
+func NewHandler(genAI *gemini.Client, store *firestore.Client, storage *storage.Client, publicBucket string) *Handler {
 	return &Handler{
 		genAI:        genAI,
 		store:        store,
@@ -29,7 +28,7 @@ func NewHandler(genAI *genai.Client, store *firestore.Client, storage *storage.C
 }
 
 type Handler struct {
-	genAI        *genai.Client
+	genAI        *gemini.Client
 	store        *firestore.Client
 	storage      *storage.Client
 	publicBucket string

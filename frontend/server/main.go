@@ -24,6 +24,7 @@ import (
 	"github.com/openai/openai-go/v4"
 	"google.golang.org/genai"
 
+	"github.com/curioswitch/cookchat/common/gemini"
 	frontendapi "github.com/curioswitch/cookchat/frontend/api/go"
 	"github.com/curioswitch/cookchat/frontend/api/go/frontendapiconnect"
 	"github.com/curioswitch/cookchat/frontend/server/internal/config"
@@ -98,12 +99,13 @@ func setupServer(ctx context.Context, conf *config.Config, s *server.Server) err
 		}
 	}()
 
-	genAI, err := genai.NewClient(ctx, &genai.ClientConfig{
+	sdk, err := genai.NewClient(ctx, &genai.ClientConfig{
 		Backend: genai.BackendGeminiAPI,
 	})
 	if err != nil {
 		return fmt.Errorf("creating genai client: %w", err)
 	}
+	genAI := gemini.NewClient(sdk, conf.Gemini)
 
 	tasks, err := cloudtasks.NewClient(ctx)
 	if err != nil {
@@ -154,7 +156,7 @@ func setupServer(ctx context.Context, conf *config.Config, s *server.Server) err
 		addbookmark.NewHandler(firestore),
 		addrecipe.NewHandler(firestore, storage, publicBucket),
 		chatplan.NewHandler(genAI, firestore, search, tasks, conf.Tasks, conf.Google.Project+"-files"),
-		deleteplan.NewHandler(genAI, firestore),
+		deleteplan.NewHandler(sdk, firestore),
 		edituser.NewHandler(firestore),
 		generateplan.NewHandler(genAI, firestore, search, tasks, conf.Tasks),
 		generaterecipe.NewHandler(genAI, firestore, storage, publicBucket),
@@ -165,7 +167,7 @@ func setupServer(ctx context.Context, conf *config.Config, s *server.Server) err
 		getuser.NewHandler(firestore),
 		listrecipes.NewHandler(firestore, search, conf.Search.Engine),
 		removebookmark.NewHandler(firestore),
-		startchat.NewHandler(genAI, &oai, firestore),
+		startchat.NewHandler(sdk, &oai, firestore),
 		updateplan.NewHandler(genAI, firestore),
 	)
 

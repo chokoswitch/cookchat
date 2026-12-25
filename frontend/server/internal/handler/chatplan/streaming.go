@@ -39,12 +39,11 @@ func chatHistory(messages []cookchatdb.ChatMessage, attachment *interactions.Ima
 	return history
 }
 
-func (h *Handler) streamPlan(ctx context.Context, prompt string, history []interactions.Step, publish func(string) error) (*chatPlanGeneration, error) {
-	res, err := gemini.Create(ctx, h.genAI, interactions.CreateModelInteraction{
+func (h *Handler) streamPlan(ctx context.Context, prompt string, history []interactions.Step, publish func(string) error) (_ *chatPlanGeneration, err error) {
+	stream, err := gemini.StartStream(ctx, h.genAI, interactions.CreateModelInteraction{
 		Model:             interactions.ModelGemini4Hydrogen,
 		SystemInstruction: &prompt,
 		Input:             new(interactions.NewInteractionsInput(history)),
-		Stream:            new(true),
 		GenerationConfig: &interactions.GenerationConfig{
 			ThinkingLevel: interactions.ThinkingLevelLow.ToPointer(),
 			ToolChoice:    new(interactions.NewToolChoice(interactions.ToolChoiceTypeValidated)),
@@ -54,11 +53,7 @@ func (h *Handler) streamPlan(ctx context.Context, prompt string, history []inter
 	if err != nil {
 		return nil, fmt.Errorf("chatplan: starting plan interaction: %w", err)
 	}
-	stream := res.InteractionSSEStreamEvent
-	if stream == nil {
-		return nil, errors.New("chatplan: expected an interaction stream")
-	}
-	defer func() { _ = stream.Close() }()
+	defer func() { stream.Close(err) }()
 
 	var text strings.Builder
 	var plan submission
@@ -123,6 +118,7 @@ func (h *Handler) streamPlan(ctx context.Context, prompt string, history []inter
 				if err != nil {
 					return nil, err
 				}
+				stream.RecordOutput(ctx, text.String(), plan.call, plan.arguments.String())
 				return &chatPlanGeneration{days: days}, nil
 			}
 			if status == interactions.InteractionSseEventInteractionStatusRequiresAction {
@@ -131,6 +127,7 @@ func (h *Handler) streamPlan(ctx context.Context, prompt string, history []inter
 			if strings.TrimSpace(text.String()) == "" {
 				return nil, errors.New("chatplan: empty interaction response")
 			}
+			stream.RecordOutput(ctx, text.String(), nil, "")
 			return &chatPlanGeneration{text: text.String(), urls: slices.Sorted(maps.Keys(urls))}, nil
 		}
 	}

@@ -12,7 +12,6 @@ import (
 	"cloud.google.com/go/firestore"
 	"golang.org/x/sync/errgroup"
 	"golang.org/x/sync/semaphore"
-	"google.golang.org/genai"
 
 	"github.com/curioswitch/cookchat/common/cookchatdb"
 	"github.com/curioswitch/cookchat/common/gemini"
@@ -22,7 +21,7 @@ import (
 )
 
 type PostProcessor struct {
-	genAI      *genai.Client
+	genAI      *gemini.Client
 	store      *firestore.Client
 	images     *image.Writer
 	imageSlots *semaphore.Weighted
@@ -43,7 +42,7 @@ func WithImageConcurrency(limit int64) Option {
 	}
 }
 
-func NewPostProcessor(genAI *genai.Client, store *firestore.Client, images *image.Writer, opts ...Option) *PostProcessor {
+func NewPostProcessor(genAI *gemini.Client, store *firestore.Client, images *image.Writer, opts ...Option) *PostProcessor {
 	var cfg config
 	for _, opt := range opts {
 		opt(&cfg)

@@ -17,7 +17,6 @@ import (
 	"cloud.google.com/go/firestore"
 	"github.com/curioswitch/go-usegcp/middleware/firebaseauth"
 	"google.golang.org/api/iterator"
-	"google.golang.org/genai"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
@@ -29,7 +28,7 @@ import (
 	tasksapi "github.com/curioswitch/cookchat/tasks/api/go"
 )
 
-func NewHandler(genAI *genai.Client, store *firestore.Client, search *discoveryengine.SearchClient, tasks *cloudtasks.Client, tasksConfig config.Tasks) *Handler {
+func NewHandler(genAI *gemini.Client, store *firestore.Client, search *discoveryengine.SearchClient, tasks *cloudtasks.Client, tasksConfig config.Tasks) *Handler {
 	return &Handler{
 		genAI:       genAI,
 		store:       store,
@@ -40,7 +39,7 @@ func NewHandler(genAI *genai.Client, store *firestore.Client, search *discoverye
 }
 
 type Handler struct {
-	genAI       *genai.Client
+	genAI       *gemini.Client
 	store       *firestore.Client
 	search      *discoveryengine.SearchClient
 	tasks       *cloudtasks.Client

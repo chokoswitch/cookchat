@@ -17,7 +17,9 @@ import (
 
 	"google.golang.org/genai"
 
+	commonconfig "github.com/curioswitch/cookchat/common/config"
 	"github.com/curioswitch/cookchat/common/cookchatdb"
+	"github.com/curioswitch/cookchat/common/gemini"
 )
 
 type imageTransport struct {
@@ -68,7 +70,7 @@ func TestImageConcurrencyAcrossRecipes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		p := NewPostProcessor(client, nil, nil, WithImageConcurrency(2))
+		p := NewPostProcessor(gemini.NewClient(client, commonconfig.Gemini{}), nil, nil, WithImageConcurrency(2))
 
 		// Each recipe needs a main image and a step image.
 		done := make(chan error, 2)
